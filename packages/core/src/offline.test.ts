@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractEquations, firstSentences, offlineScript, splitSections } from './offline';
+import { extractEquations, firstSentences, offlineScript, splitSections, MAX_LEN } from './offline';
 import { validateSpec } from './validate';
 import type { Asset } from './schema/video';
 
@@ -25,6 +25,19 @@ The best widget reached ninety one percent efficiency. This exceeds all previous
 const ASSETS: Asset[] = [
   { id: 'fig-01', path: 'fig-01.png', page: 2, width: 800, height: 600 },
 ];
+
+describe('MAX_LEN', () => {
+  it('leaves short strings alone', () => {
+    expect(MAX_LEN('short', 90)).toBe('short');
+  });
+
+  it('never cuts through a word', () => {
+    const out = MAX_LEN('The transformer architecture relies entirely on attention mechanisms.', 30);
+    expect(out.endsWith('…')).toBe(true);
+    expect(out).not.toMatch(/…?mech$/);
+    expect(out.startsWith('The transformer architecture')).toBe(true);
+  });
+});
 
 describe('splitSections', () => {
   it('labels each block with its heading', () => {
@@ -80,6 +93,13 @@ describe('extractEquations', () => {
 describe('firstSentences', () => {
   it('skips very short fragments', () => {
     expect(firstSentences('Hi. This one is long enough to count as a sentence.', 2)).toHaveLength(1);
+  });
+
+  it('skips document boilerplate such as copyright lines', () => {
+    const md =
+      'Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures. ' +
+      'Recurrent models dominate sequence transduction and they process one token at a time.';
+    expect(firstSentences(md, 2)).toHaveLength(1);
   });
 
   it('strips inline math before splitting', () => {

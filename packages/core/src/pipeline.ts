@@ -131,7 +131,7 @@ export async function runPipeline(ctx: PipelineCtx): Promise<void> {
     if (!duration.ok) throw new Error(duration.error);
 
     row = { ...row, spec };
-    await ctx.store.patch(row.id, { spec, status: 'ready', stage: 'validating', pct: 60 });
+    await ctx.store.patch(row.id, { spec, status: 'validating', stage: 'validating', pct: 60 });
   }
 
   const spec = row.spec!;

@@ -54,6 +54,24 @@ and inline $x^2 + y^2 = z^2$ works too.
     expect(md).toContain('**suffer**');
   });
 
+  it('drops the LaTeX preamble instead of leaking package options', () => {
+    const md = latexToMarkdown(`\\documentclass{article}
+\\usepackage{natbib} % allow utf-8 input % use 8-bit T1 fonts
+\\newcommand{\\x}{y}
+\\begin{document}
+\\section{Introduction}
+Real content follows here.
+\\end{document}`);
+    expect(md).toContain('Real content follows here.');
+    expect(md).not.toContain('natbib');
+    expect(md).not.toContain('utf-8');
+    expect(md).not.toContain('newcommand');
+  });
+
+  it('strips trailing TeX after \end{document}', () => {
+    expect(latexToMarkdown('\\begin{document}\nBody text.\n\\end{document}\n% trailing note')).not.toContain('trailing');
+  });
+
   it('renders itemised lists as bullets', () => {
     expect(latexToMarkdown(tex)).toContain('- First point');
   });

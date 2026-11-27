@@ -27,9 +27,13 @@ export function latexToMarkdown(tex: string): string {
   };
 
   let s = tex
+    // Everything before \begin{document} is preamble (package options, macro
+    // definitions); keeping it leaks junk like "natbib % allow utf-8 input".
+    .replace(/^[\s\S]*?\\begin\{document\}/, '')
+    // A % starts a comment anywhere on a line unless escaped as \%.
+    .replace(/(^|[^\\])%.*$/gm, '$1')
     .replace(/^\s*%.*$/gm, '')
-    .replace(/\\begin\{document\}/g, '')
-    .replace(/\\end\{document\}/g, '')
+    .replace(/\\end\{document\}[\s\S]*$/, '')
     .replace(/\\\[([\s\S]*?)\\\]/g, (_m, body: string) => `\n\n${stash(body)}\n\n`)
     .replace(/\\\(([\s\S]*?)\\\)/g, (_m, body: string) => stash(body));
 

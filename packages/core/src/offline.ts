@@ -12,7 +12,17 @@ import { VideoSpecSchema } from './schema/video';
 
 export type Section = { heading: string; text: string };
 
-export const MAX_LEN = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
+/** Sentences that are document furniture rather than content. */
+const BOILERPLATE =
+  /(provided proper attribution|permission to reproduce|all rights reserved|copyright holder|preprint|submitted to|arxiv:\s*\d|this work is licensed)/i;
+
+/** Truncate to n characters without cutting through a word. */
+export const MAX_LEN = (s: string, n: number) => {
+  if (s.length <= n) return s;
+  const head = s.slice(0, n);
+  const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf(', '), head.lastIndexOf(' '));
+  return `${head.slice(0, cut > 40 ? cut : n - 1).trimEnd()}…`;
+};
 
 /** Remove markdown emphasis and stray HTML tags left behind by the PDF converter. */
 export function stripMarkdown(s: string): string {
@@ -80,6 +90,7 @@ export function firstSentences(text: string, n: number, maxLen = 200): string[] 
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter((s) => s.length > 25)
+    .filter((s) => !BOILERPLATE.test(s))
     .slice(0, n)
     .map((s) => MAX_LEN(s, maxLen));
 }
