@@ -1,6 +1,4 @@
-import { eq } from 'drizzle-orm';
-import { db } from '@/lib/db';
-import { videos } from '@animora/db/schema';
+import { api } from '@/lib/api';
 import { authorized, unauthorized } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -9,14 +7,20 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
-  const row = db.select().from(videos).where(eq(videos.id, id)).get();
-  if (!row) return Response.json({ error: 'not found' }, { status: 404 });
-  return Response.json(row);
+  try {
+    return Response.json(await api.get(id));
+  } catch (err) {
+    const status = err instanceof Error && /not found/i.test(err.message) ? 404 : 502;
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status });
+  }
 }
 
-export async function DELETE(_req: Request, { params }: Ctx) {
-  if (!authorized(new Request('http://local'))) return unauthorized();
+export async function DELETE(req: Request, { params }: Ctx) {
+  if (!authorized(req)) return unauthorized();
   const { id } = await params;
-  db.delete(videos).where(eq(videos.id, id)).run();
-  return Response.json({ ok: true });
+  try {
+    return Response.json(await api.remove(id));
+  } catch (err) {
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+  }
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { generateJson, llmConfig } from '../llm.js';
-import { GlossaryTermSchema } from '../schema/video.js';
+import { generateJson, llmConfig } from '../llm';
+import { GlossaryTermSchema } from '../schema/video';
 
 export const OutlineSchema = z.object({
   title: z.string().min(1).max(90),

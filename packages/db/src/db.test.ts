@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { DDL, jobs, videos } from './schema.js';
+import { DDL, jobs, videos } from './schema';
 
 type SqliteDb = import('better-sqlite3').Database;
 
@@ -14,7 +14,7 @@ beforeEach(async () => {
   vi.resetModules();
   dir = mkdtempSync(join(tmpdir(), 'animora-db-'));
   process.env.DB_FILE = join(dir, 'test.db');
-  client = (await import('./client.js')).sqlite;
+  client = (await import('./client')).sqlite;
 });
 
 afterEach(() => {
@@ -35,7 +35,7 @@ describe('sqlite store', () => {
 
   it('round-trips a video row with typed JSON columns', async () => {
     client.exec(DDL);
-    const { db } = await import('./client.js');
+    const { db } = await import('./client');
 
     db.insert(videos)
       .values({
@@ -56,7 +56,7 @@ describe('sqlite store', () => {
 
   it('claims jobs FIFO and records attempts', async () => {
     client.exec(DDL);
-    const { db } = await import('./client.js');
+    const { db } = await import('./client');
     const now = Date.now();
     db.insert(jobs).values({ id: 'j1', videoId: 'v1', kind: 'script', createdAt: new Date(now - 2000), updatedAt: new Date(now - 2000) }).run();
     db.insert(jobs).values({ id: 'j2', videoId: 'v2', kind: 'script', createdAt: new Date(now), updatedAt: new Date(now) }).run();

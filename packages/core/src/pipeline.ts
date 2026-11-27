@@ -1,18 +1,18 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { extractPdf, storagePath } from './extract.js';
-import { llmAvailable } from './llm.js';
-import { normalizePaper } from './normalize.js';
-import { offlineScript } from './offline.js';
-import { outlinePaper } from './prompts/outline.js';
-import { storyboardSection } from './prompts/storyboard.js';
-import { chunkMarkdown } from './chunk.js';
-import { repairSpec } from './repair.js';
-import { assembleSpec } from './spec.js';
-import { checkDuration, filterValidScenes, validateSpec, type ValidateCtx } from './validate.js';
-import { synthLine, type Synth } from './tts.js';
-import type { ProgressReporter, VideoRecord, VideoStore } from './store.js';
-import type { VideoSpec } from './schema/video.js';
+import { extractPdf, storagePath } from './extract';
+import { llmAvailable } from './llm';
+import { normalizePaper } from './normalize';
+import { offlineScript } from './offline';
+import { outlinePaper } from './prompts/outline';
+import { storyboardSection } from './prompts/storyboard';
+import { chunkMarkdown } from './chunk';
+import { repairSpec } from './repair';
+import { assembleSpec } from './spec';
+import { checkDuration, filterValidScenes, validateSpec, type ValidateCtx } from './validate';
+import { synthLine, type Synth } from './tts';
+import type { ProgressReporter, VideoRecord, VideoStore } from './store';
+import type { VideoSpec } from './schema/video';
 
 export type PipelineCtx = {
   videoId: string;
@@ -102,19 +102,29 @@ export async function runPipeline(ctx: PipelineCtx): Promise<void> {
     await ctx.report('validating', 58, 'checking every formula against the paper');
     const verdict = validateSpec(spec, { assets, sourceText });
     if (!verdict.ok) {
-      spec = await repairSpec(spec, verdict.errors, { assets, sourceText }, async (prompt) => {
-        const { generateJson, llmConfig } = await import('./llm.js');
-        const { z } = await import('zod');
-        const { SceneSchema } = await import('./schema/video.js');
-        return generateJson(prompt, z.object({ scenes: z.array(SceneSchema) }), llmConfig().model);
-      });
-      const second = validateSpec(spec, { assets, sourceText });
-      const base = second.ok ? second.spec : spec;
-      const kept = filterValidScenes(base, { assets, sourceText });
-      if (kept.scenes.length < 3) {
-        throw new Error(`validation failed: ${(second.ok ? [] : second.errors).join('; ').slice(0, 300)}`);
+      // Repair needs a model; without a key, drop the ungrounded scenes instead.
+      if (llmAvailable()) {
+        spec = await repairSpec(spec, verdict.errors, { assets, sourceText }, async (prompt) => {
+          const { generateJson, llmConfig } = await import('./llm');
+          const { z } = await import('zod');
+          const { SceneSchema } = await import('./schema/video');
+          return generateJson(prompt, z.object({ scenes: z.array(SceneSchema) }), llmConfig().model);
+        });
+        const second = validateSpec(spec, { assets, sourceText });
+        const base = second.ok ? second.spec : spec;
+        const kept = filterValidScenes(base, { assets, sourceText });
+        if (kept.scenes.length < 3) {
+          throw new Error(`validation failed: ${(second.ok ? [] : second.errors).join('; ').slice(0, 300)}`);
+        }
+        spec = kept;
+      } else {
+        const kept = filterValidScenes(spec, { assets, sourceText });
+        if (kept.scenes.length < 3) {
+          throw new Error(`validation failed: ${verdict.errors.join('; ').slice(0, 300)}`);
+        }
+        await ctx.report('validating', 59, `dropped ${spec.scenes.length - kept.scenes.length} ungrounded scenes`);
+        spec = kept;
       }
-      spec = kept;
     }
 
     const duration = checkDuration(spec);

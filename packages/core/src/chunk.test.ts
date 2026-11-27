@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunkMarkdown } from './chunk.js';
+import { chunkMarkdown } from './chunk';
 
 describe('chunkMarkdown', () => {
   it('labels chunks with their nearest heading', () => {

@@ -1,7 +1,7 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { runCmd } from './proc.js';
+import { runCmd, pythonCmd } from './proc';
 
 /** Accepts "1706.03762", "arxiv:1706.03762" and both arXiv URL forms. */
 export function parseArxivId(input: string): string | null {
@@ -54,6 +54,17 @@ export function latexToMarkdown(tex: string): string {
   return s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** Inline \input{...}/\include{...} so multi-file papers convert whole. */
+function resolveInputs(tex: string, dir: string, seen: Set<string>): string {
+  return tex.replace(/\\(?:input|include)\{([^}]+)\}/g, (_m, name: string) => {
+    const candidate = name.endsWith('.tex') ? name : `${name}.tex`;
+    const file = path.resolve(dir, candidate);
+    if (!existsSync(file) || seen.has(file)) return '';
+    seen.add(file);
+    return resolveInputs(readFileSync(file, 'utf8'), dir, seen);
+  });
+}
+
 /** Download an arXiv e-print and turn its LaTeX sources into markdown. */
 export async function downloadArxivSource(input: string): Promise<{ markdown: string; id: string }> {
   const id = parseArxivId(input);
@@ -69,14 +80,20 @@ export async function downloadArxivSource(input: string): Promise<{ markdown: st
   const buf = Buffer.from(await res.arrayBuffer());
   writeFileSync(archive, buf);
 
-  await runCmd('tar', ['-xzf', archive, '-C', dir]);
+  await runCmd(pythonCmd(), [
+    '-c',
+    'import sys, tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2])',
+    archive,
+    dir,
+  ]);
   const texFiles = readdirSync(dir)
     .filter((f) => f.endsWith('.tex'))
     .map((f) => path.join(dir, f));
   if (!texFiles.length) throw new Error(`no .tex sources found in the arXiv e-print for ${id}`);
 
-  // Prefer the file that actually contains \begin{document}.
   const main =
     texFiles.find((f) => readFileSync(f, 'utf8').includes('\\begin{document}')) ?? texFiles[0]!;
-  return { markdown: latexToMarkdown(readFileSync(main, 'utf8')), id };
+  const seen = new Set([main]);
+  const markdown = latexToMarkdown(resolveInputs(readFileSync(main, 'utf8'), path.dirname(main), seen));
+  return { markdown, id };
 }

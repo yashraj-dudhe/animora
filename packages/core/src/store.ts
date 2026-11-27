@@ -1,5 +1,5 @@
-import type { Asset, VideoSpec } from './schema/video.js';
-import type { AudioClip, Timeline } from './timeline.js';
+import type { Asset, VideoSpec } from './schema/video';
+import type { AudioClip, Timeline } from './timeline';
 
 /** The subset of the video row the pipeline needs, so core never imports the db package. */
 export type VideoRecord = {

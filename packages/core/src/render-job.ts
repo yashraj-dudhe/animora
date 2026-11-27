@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { buildTimeline } from './timeline.js';
-import { runCmd } from './proc.js';
-import type { ProgressReporter, VideoRecord, VideoStore } from './store.js';
+import { buildTimeline } from './timeline';
+import { runCmd } from './proc';
+import type { ProgressReporter, VideoRecord, VideoStore } from './store';
 
 export type RenderCtx = { videoId: string; store: VideoStore; report: ProgressReporter };
 

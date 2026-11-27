@@ -6,10 +6,10 @@ import { join } from 'node:path';
 vi.mock('./extract.js', () => ({ extractPdf: vi.fn(), storagePath: (...p: string[]) => `/tmp/${p.join('/')}` }));
 vi.mock('./tts.js', () => ({ synthLine: vi.fn() }));
 
-import { extractPdf } from './extract.js';
-import { synthLine } from './tts.js';
-import { runPipeline } from './pipeline.js';
-import type { VideoRecord, VideoStore } from './store.js';
+import { extractPdf } from './extract';
+import { synthLine } from './tts';
+import { runPipeline } from './pipeline';
+import type { VideoRecord, VideoStore } from './store';
 
 let pdfPath: string;
 let tmp: string;

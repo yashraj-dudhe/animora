@@ -1,7 +1,5 @@
 import Link from 'next/link';
-import { desc } from 'drizzle-orm';
-import { db } from '@/lib/db';
-import { videos } from '@animora/db/schema';
+import { api, type VideoRow } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,17 +16,31 @@ const LABEL: Record<string, string> = {
   failed: 'Failed',
 };
 
-export default function Library() {
-  const rows = db.select().from(videos).orderBy(desc(videos.createdAt)).all();
+export default async function Library() {
+  let rows: VideoRow[] = [];
+  let error: string | null = null;
+  try {
+    rows = await api.list();
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+  }
 
   return (
     <div>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ fontFamily: 'Georgia, serif' }}>Library</h1>
-        <Link href="/new" className="btn">New video</Link>
+        <Link href="/new" className="btn">
+          New video
+        </Link>
       </div>
 
-      {rows.length === 0 ? (
+      {error && (
+        <p className="error">
+          The worker is not reachable ({error}). Start it with <span className="mono">pnpm worker</span>.
+        </p>
+      )}
+
+      {!error && rows.length === 0 ? (
         <p className="muted">Nothing here yet. Upload a paper to make your first video.</p>
       ) : (
         <table className="list">

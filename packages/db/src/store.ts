@@ -1,8 +1,8 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { VideoRecord, VideoStore } from '@animora/core/store';
-import { db } from './client.js';
-import { jobs, videos, type JobRow } from './schema.js';
+import { db } from './client';
+import { jobs, videos, type JobRow } from './schema';
 
 type VideoRow = typeof videos.$inferSelect;
 

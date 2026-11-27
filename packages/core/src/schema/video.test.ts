@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VideoSpecSchema } from './video.js';
+import { VideoSpecSchema } from './video';
 
 const validSpec = {
   title: 'Attention Is All You Need, visually',

@@ -11,8 +11,6 @@
   },
   "dependencies": {
     "@animora/core": "workspace:*",
-    "@animora/db": "workspace:*",
-    "drizzle-orm": "0.36.4",
     "next": "15.1.4",
     "react": "19.0.0",
     "react-dom": "19.0.0"

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { generateJson, llmConfig } from '../llm.js';
-import type { Asset } from '../schema/video.js';
-import type { Outline } from './outline.js';
+import { generateJson, llmConfig } from '../llm';
+import type { Asset } from '../schema/video';
+import type { Outline } from './outline';
 
 const VoiceoversSchema = z.object({
   voiceovers: z.array(z.object({ index: z.number().int(), text: z.string().min(8).max(260) })),

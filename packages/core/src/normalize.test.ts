@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePaper } from './normalize.js';
+import { normalizePaper } from './normalize';
 
 const HEADER = 'Journal of Imaginary Results · Vol 12 · 2024';
 

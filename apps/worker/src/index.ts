@@ -1,32 +1,22 @@
 import { claimNextJob, finishJob, store } from '@animora/db/store';
 import { runPipeline } from '@animora/core/pipeline';
 import { renderJob } from '@animora/core/render-job';
+import { startServer } from './http-api';
 
 const report = (videoId: string) => async (stage: string, pct: number) => {
   await store.patch(videoId, { stage, pct });
 };
 
-async function handle(jobId: string, kind: string, videoId: string): Promise<void> {
-  try {
-    if (kind === 'script') {
-      await runPipeline({ videoId, store, report: report(videoId) });
-    } else if (kind === 'render') {
-      await renderJob({ videoId, store, report: report(videoId) });
-    } else {
-      throw new Error(`unknown job kind: ${kind}`);
-    }
-    finishJob(jobId);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    await store.patch(videoId, { status: 'failed', stage: 'failed', error: message.slice(0, 800) });
-    finishJob(jobId, message);
-    console.error(`[job ${jobId}] failed: ${message}`);
-  }
-}
-
+/**
+ * The worker is the single writer in the system: it owns SQLite, serves the
+ * local data API the web app talks to, and runs one pipeline at a time.
+ */
 async function main() {
+  startServer();
+
   const once = process.argv.includes('--once');
-  console.log('worker listening (poll every 1500ms)');
+  console.log('worker queue listening (poll every 1500ms)');
+
   do {
     const job = claimNextJob();
     if (!job) {
@@ -34,7 +24,18 @@ async function main() {
       continue;
     }
     console.log(`[job ${job.id}] ${job.kind} for video ${job.videoId}`);
-    await handle(job.id, job.kind, job.videoId);
+
+    try {
+      if (job.kind === 'script') await runPipeline({ videoId: job.videoId, store, report: report(job.videoId) });
+      else if (job.kind === 'render') await renderJob({ videoId: job.videoId, store, report: report(job.videoId) });
+      else throw new Error(`unknown job kind: ${job.kind}`);
+      finishJob(job.id);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      await store.patch(job.videoId, { status: 'failed', stage: 'failed', error: message.slice(0, 800) });
+      finishJob(job.id, message);
+      console.error(`[job ${job.id}] failed: ${message}`);
+    }
   } while (!once);
 }
 

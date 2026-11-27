@@ -1,6 +1,6 @@
-import type { Asset, Scene, VideoSpec } from './schema/video.js';
-import { VideoSpecSchema } from './schema/video.js';
-import { estimateSeconds } from './timeline.js';
+import type { Asset, Scene, VideoSpec } from './schema/video';
+import { VideoSpecSchema } from './schema/video';
+import { estimateSeconds } from './timeline';
 
 export type ValidationResult = { ok: true; spec: VideoSpec } | { ok: false; errors: string[] };
 export type ValidateCtx = { assets: Asset[]; sourceText: string };

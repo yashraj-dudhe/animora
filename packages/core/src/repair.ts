@@ -1,6 +1,6 @@
-import type { Asset, Scene, VideoSpec } from './schema/video.js';
-import { VideoSpecSchema } from './schema/video.js';
-import { filterValidScenes, sceneProblems, validateSpec, type ValidateCtx } from './validate.js';
+import type { Asset, Scene, VideoSpec } from './schema/video';
+import { VideoSpecSchema } from './schema/video';
+import { filterValidScenes, sceneProblems, validateSpec, type ValidateCtx } from './validate';
 
 export type RepairFn = (prompt: string) => Promise<unknown>;
 

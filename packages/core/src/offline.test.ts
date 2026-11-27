@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { extractEquations, firstSentences, offlineScript, splitSections } from './offline.js';
-import { validateSpec } from './validate.js';
-import type { Asset } from './schema/video.js';
+import { extractEquations, firstSentences, offlineScript, splitSections } from './offline';
+import { validateSpec } from './validate';
+import type { Asset } from './schema/video';
 
 const MD = `# A Study of Widgets
 
@@ -69,6 +69,11 @@ describe('extractEquations', () => {
 
   it('ignores plain dollar amounts', () => {
     expect(extractEquations('It cost $5 and $10.')).toEqual([]);
+  });
+
+  it('never swallows a prose span between two stray dollar signs', () => {
+    const md = 'The budget was $2 million. Later, costs rose to $3 million for the whole project.';
+    expect(extractEquations(md)).toEqual([]);
   });
 });
 

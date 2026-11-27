@@ -1,8 +1,9 @@
 import { readFileSync, statSync, unlinkSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Caption } from './captions.js';
-import { captionsFromText, captionsFromVtt } from './captions.js';
-import { runCmd, pythonCmd } from './proc.js';
+import type { Caption } from './captions';
+import { captionsFromText, captionsFromVtt } from './captions';
+import { runCmd, pythonCmd } from './proc';
 
 export type Synth = { src: string; durationMs: number; captions: Caption[]; engine: 'edge-tts' | 'sapi' };
 
@@ -51,6 +52,7 @@ export async function synthLine(
 ): Promise<Synth> {
   const mp3 = path.join(dir, `${id}.mp3`);
   const vtt = path.join(dir, `${id}.vtt`);
+  mkdirSync(dir, { recursive: true });
   const py = pythonCmd();
 
   let engine: Synth['engine'];

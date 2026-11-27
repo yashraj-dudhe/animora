@@ -1,5 +1,5 @@
-import type { Asset, Scene, VideoSpec } from './schema/video.js';
-import { VideoSpecSchema } from './schema/video.js';
+import type { Asset, Scene, VideoSpec } from './schema/video';
+import { VideoSpecSchema } from './schema/video';
 
 /**
  * Offline script writer.
@@ -51,9 +51,11 @@ export function extractEquations(markdown: string, max = 12): string[] {
     const t = stripMarkdown(m[1]!);
     if (t) out.push(t);
   }
-  for (const m of markdown.matchAll(/(?<![\\$])\$([^$\n]{3,200})\$(?!\d)/g)) {
+  // Inline $...$: only accept short spans that are clearly mathematics, so a
+  // stray dollar sign in prose can never swallow a whole paragraph.
+  for (const m of markdown.matchAll(/(?<![\\$])\$([^$\n]{3,160})\$(?!\d)/g)) {
     const t = stripMarkdown(m[1]!);
-    if (/[\\^_{}=]/.test(t)) out.push(t);
+    if (/[\\^_]/.test(t) && t.length <= 120) out.push(t);
   }
 
   // PDF converters often flatten displayed equations into an image plus an HTML

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, estimateSeconds, fallbackFrames, FPS } from './timeline.js';
-import type { VideoSpec } from './schema/video.js';
+import { buildTimeline, estimateSeconds, fallbackFrames, FPS } from './timeline';
+import type { VideoSpec } from './schema/video';
 
 const spec: VideoSpec = {
   title: 'T',

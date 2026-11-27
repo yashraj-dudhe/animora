@@ -1,7 +1,7 @@
-import type { Asset, Scene, VideoSpec, GlossaryTerm } from './schema/video.js';
-import { VideoSpecSchema } from './schema/video.js';
-import type { SectionScenes } from './prompts/storyboard.js';
-import type { Outline } from './prompts/outline.js';
+import type { Asset, Scene, VideoSpec, GlossaryTerm } from './schema/video';
+import { VideoSpecSchema } from './schema/video';
+import type { SectionScenes } from './prompts/storyboard';
+import type { Outline } from './prompts/outline';
 
 function dedupeGlossary(all: GlossaryTerm[]): GlossaryTerm[] {
   const seen = new Set<string>();

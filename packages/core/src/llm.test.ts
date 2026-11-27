@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { llmAvailable } from './llm.js';
+import { llmAvailable } from './llm';
 
 describe('llmAvailable', () => {
   it('is false when no key is configured', () => {

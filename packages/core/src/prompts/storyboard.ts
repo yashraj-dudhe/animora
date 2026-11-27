@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { generateJson, llmConfig } from '../llm.js';
-import { SceneSchema } from '../schema/video.js';
-import type { Asset, GlossaryTerm } from '../schema/video.js';
-import type { Outline } from '../prompts/outline.js';
+import { generateJson, llmConfig } from '../llm';
+import { SceneSchema } from '../schema/video';
+import type { Asset, GlossaryTerm } from '../schema/video';
+import type { Outline } from '../prompts/outline';
 
 const SectionScenesSchema = z.object({
   scenes: z.array(SceneSchema).min(1).max(8),

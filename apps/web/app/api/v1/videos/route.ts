@@ -1,35 +1,34 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { desc, eq } from 'drizzle-orm';
-import { db } from '@/lib/db';
-import { createVideo, enqueueJob } from '@animora/db/store';
-import { videos } from '@animora/db/schema';
+import { api } from '@/lib/api';
 import { authorized, unauthorized } from '@/lib/auth';
-import { downloadArxivSource } from '@animora/core/arxiv';
-import { normalizePaper } from '@animora/core/normalize';
 
 export const dynamic = 'force-dynamic';
 
 const MAX_BYTES = 60 * 1024 * 1024;
 
+export async function GET() {
+  try {
+    return Response.json(await api.list());
+  } catch (err) {
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+  }
+}
+
+/** Upload a PDF (or hand an arXiv reference) and queue the scripting job. */
 export async function POST(req: Request) {
   if (!authorized(req)) return unauthorized();
 
   const form = await req.formData();
-
-  // Alternative input: an arXiv reference, whose LaTeX source gives clean maths.
   const arxiv = form.get('arxiv');
+
   if (typeof arxiv === 'string' && arxiv.trim()) {
-    const id = randomUUID();
-    const { markdown, id: paperId } = await downloadArxivSource(arxiv);
-    createVideo({ id, name: `${paperId}.tex`, sourcePath: null });
-    db.update(videos)
-      .set({ sourceText: normalizePaper(markdown), stage: 'extracting', pct: 10 })
-      .where(eq(videos.id, id))
-      .run();
-    enqueueJob(id, 'script');
-    return Response.json({ id, name: `${paperId} (arXiv source)` }, { status: 201 });
+    try {
+      return Response.json(await api.createFromArxiv(arxiv.trim()), { status: 201 });
+    } catch (err) {
+      return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+    }
   }
 
   const file = form.get('file');
@@ -47,14 +46,9 @@ export async function POST(req: Request) {
   const sourcePath = path.join(dir, `${id}.pdf`);
   await writeFile(sourcePath, Buffer.from(await file.arrayBuffer()));
 
-  createVideo({ id, name: file.name, sourcePath });
-  enqueueJob(id, 'script');
-
-  return Response.json({ id, name: file.name }, { status: 201 });
-}
-
-export async function GET() {
-  if (!authorized(new Request('http://local'))) return unauthorized();
-  const rows = db.select().from(videos).orderBy(desc(videos.createdAt)).all();
-  return Response.json(rows);
+  try {
+    return Response.json(await api.createFromSource(file.name, sourcePath), { status: 201 });
+  } catch (err) {
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+  }
 }

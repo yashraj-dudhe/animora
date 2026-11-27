@@ -1,5 +1,5 @@
-import type { Scene, VideoSpec } from './schema/video.js';
-import type { Caption } from './captions.js';
+import type { Scene, VideoSpec } from './schema/video';
+import type { Caption } from './captions';
 
 /**
  * The timeline is derived FROM the narration, never the other way round:

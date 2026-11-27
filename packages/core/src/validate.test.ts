@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkDuration, filterValidScenes, squash, validateSpec } from './validate.js';
-import type { Asset, VideoSpec } from './schema/video.js';
+import { checkDuration, filterValidScenes, squash, validateSpec } from './validate';
+import type { Asset, VideoSpec } from './schema/video';
 
 const assets: Asset[] = [
   { id: 'fig-01', path: 'x.png', page: 1, width: 800, height: 600 },

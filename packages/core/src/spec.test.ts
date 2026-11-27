@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { assembleSpec } from './spec.js';
-import type { Outline } from './prompts/outline.js';
-import type { SectionScenes } from './prompts/storyboard.js';
-import type { Asset, GlossaryTerm } from './schema/video.js';
+import { assembleSpec } from './spec';
+import type { Outline } from './prompts/outline';
+import type { SectionScenes } from './prompts/storyboard';
+import type { Asset, GlossaryTerm } from './schema/video';
 
 const outline: Outline = {
   title: 'Why widgets matter',

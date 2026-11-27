@@ -1,23 +1,15 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { eq } from 'drizzle-orm';
-import { db } from '@/lib/db';
-import { videos } from '@animora/db/schema';
+const BASE = process.env.WORKER_URL ?? 'http://127.0.0.1:4100';
 
 export const dynamic = 'force-dynamic';
 
-/** Stream the rendered mp4. */
+/** Stream the rendered mp4 from the worker. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const row = db.select().from(videos).where(eq(videos.id, id)).get();
-  if (!row?.outPath || !existsSync(row.outPath)) {
-    return Response.json({ error: 'no video yet' }, { status: 404 });
+  try {
+    const res = await fetch(`${BASE}/videos/${encodeURIComponent(id)}/file`);
+    const type = res.headers.get('content-type') ?? 'video/mp4';
+    return new Response(res.body, { status: res.status, headers: { 'content-type': type } });
+  } catch (err) {
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
   }
-  const buf = readFileSync(row.outPath);
-  return new Response(new Uint8Array(buf), {
-    headers: {
-      'content-type': 'video/mp4',
-      'content-length': String(buf.length),
-      'cache-control': 'no-store',
-    },
-  });
 }

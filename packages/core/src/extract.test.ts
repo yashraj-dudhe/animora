@@ -4,8 +4,8 @@ vi.mock('./proc.js', () => ({ runCmd: vi.fn(), pythonCmd: () => 'python' }));
 vi.mock('node:fs/promises', () => ({ readFile: vi.fn() }));
 
 import { readFile } from 'node:fs/promises';
-import { runCmd } from './proc.js';
-import { extractPdf } from './extract.js';
+import { runCmd } from './proc';
+import { extractPdf } from './extract';
 
 const mockedRun = vi.mocked(runCmd);
 const mockedRead = vi.mocked(readFile);

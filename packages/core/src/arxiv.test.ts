@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { latexToMarkdown, parseArxivId } from './arxiv.js';
+import { latexToMarkdown, parseArxivId } from './arxiv';
 
 describe('parseArxivId', () => {
   it('accepts bare ids, arxiv: prefixes and both URL forms', () => {

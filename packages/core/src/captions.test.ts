@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionsFromText, captionsFromVtt, parseSrt, vttToSrt } from './captions.js';
+import { captionsFromText, captionsFromVtt, parseSrt, vttToSrt } from './captions';
 
 const VTT = `WEBVTT
 

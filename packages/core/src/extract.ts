@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { resolve } from 'node:path';
-import type { Asset } from './schema/video.js';
-import { runCmd, pythonCmd } from './proc.js';
+import type { Asset } from './schema/video';
+import { runCmd, pythonCmd } from './proc';
 
 export type ExtractResult = { markdown: string; assets: Asset[]; pages: number; title: string };
 
