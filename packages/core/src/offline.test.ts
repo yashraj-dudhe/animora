@@ -33,6 +33,11 @@ describe('splitSections', () => {
     expect(out.find((s) => s.heading === 'Method')?.text).toContain('efficiency');
   });
 
+  it('strips markdown emphasis from headings', () => {
+    const out = splitSections('## **1 Introduction**\nbody text here');
+    expect(out[0]?.heading).toBe('1 Introduction');
+  });
+
   it('defaults the label when there is no heading', () => {
     expect(splitSections('just text')[0]?.heading).toBe('Introduction');
   });
@@ -47,6 +52,19 @@ describe('extractEquations', () => {
   it('picks up inline math that looks like math', () => {
     const eq = extractEquations('We use $x^2 + y^2$ in the analysis.');
     expect(eq).toEqual(['x^2 + y^2']);
+  });
+
+  it('recovers equations the converter flattened into picture-text blocks', () => {
+    const md = [
+      'Text before.',
+      '<!-- Start of picture text -->',
+      'Attention( Q, K, V ) = softmax( QK T ) V (1)<br>√ dk<br>',
+      '<!-- End of picture text -->',
+    ].join('\n');
+    const eq = extractEquations(md);
+    expect(eq).toHaveLength(1);
+    expect(eq[0]).toContain('Attention');
+    expect(eq[0]).not.toContain('<br>');
   });
 
   it('ignores plain dollar amounts', () => {

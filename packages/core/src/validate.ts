@@ -7,11 +7,12 @@ export type ValidateCtx = { assets: Asset[]; sourceText: string };
 
 /**
  * Loose normalisation used only for the "is this formula actually in the paper?"
- * check. Whitespace and TeX grouping punctuation are ignored; nothing else is.
+ * check. Whitespace, HTML tags and TeX grouping punctuation are ignored.
  */
 export const squash = (s: string): string =>
   s
     .toLowerCase()
+    .replace(/<[^>]+>/g, '')
     .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, '$1')
     .replace(/\s+/g, '')
     .replace(/[\\$]/g, '');

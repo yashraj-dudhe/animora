@@ -6,6 +6,7 @@ storage/
 .venv/
 *.log
 .env
+.env.local
 .DS_Store
 packages/renderer/public/fonts/
 *.tgz

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./proc.js', () => ({ runCmd: vi.fn() }));
+vi.mock('./proc.js', () => ({ runCmd: vi.fn(), pythonCmd: () => 'python' }));
 vi.mock('node:fs/promises', () => ({ readFile: vi.fn() }));
 
 import { readFile } from 'node:fs/promises';

@@ -12,7 +12,17 @@ import { VideoSpecSchema } from './schema/video.js';
 
 export type Section = { heading: string; text: string };
 
-const MAX_LEN = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
+export const MAX_LEN = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
+
+/** Remove markdown emphasis and stray HTML tags left behind by the PDF converter. */
+export function stripMarkdown(s: string): string {
+  return s
+    .replace(/<\/?(?:sup|sub|u|br|div|span)[^>]*>/gi, ' ')
+    .replace(/[*_]{1,3}/g, '')
+    .replace(/\\([{}])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export function splitSections(markdown: string): Section[] {
   const parts = markdown
@@ -23,24 +33,36 @@ export function splitSections(markdown: string): Section[] {
   let heading = 'Introduction';
   for (const part of parts) {
     const m = /^(#{1,3})\s+(.+)$/m.exec(part);
-    if (m?.[2]) heading = m[2].trim();
+    if (m?.[2]) heading = stripMarkdown(m[2]);
     const body = part.replace(/^#{1,3}\s+.+$/m, '').trim();
     if (body) out.push({ heading, text: body });
   }
   return out;
 }
 
-/** Every display or inline equation found in the paper, verbatim, deduplicated. */
+const PICTURE_TEXT = /<!-- Start of picture text -->([\s\S]*?)<!-- End of picture text -->/g;
+
+/** Every equation found in the paper, verbatim, deduplicated. */
 export function extractEquations(markdown: string, max = 12): string[] {
   const out: string[] = [];
+
+  // LaTeX source survives in some converters.
   for (const m of markdown.matchAll(/\$\$([\s\S]+?)\$\$/g)) {
-    const t = m[1]!.trim();
+    const t = stripMarkdown(m[1]!);
     if (t) out.push(t);
   }
   for (const m of markdown.matchAll(/(?<![\\$])\$([^$\n]{3,200})\$(?!\d)/g)) {
-    const t = m[1]!.trim();
+    const t = stripMarkdown(m[1]!);
     if (/[\\^_{}=]/.test(t)) out.push(t);
   }
+
+  // PDF converters often flatten displayed equations into an image plus an HTML
+  // alt-text block; treat each block as one displayed equation.
+  for (const block of markdown.matchAll(PICTURE_TEXT)) {
+    const t = stripMarkdown(block[1]!.replace(/<br\s*\/?>/gi, ' '));
+    if (t.length >= 3 && /[=^_{}\\]/.test(t)) out.push(t);
+  }
+
   return [...new Set(out)].slice(0, max);
 }
 

@@ -1,6 +1,23 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 
 export type CmdResult = { stdout: string; stderr: string };
+
+/**
+ * Which Python to drive. Prefers $PY, then the project venv, then PATH — so a
+ * fresh checkout works without anyone editing configuration.
+ */
+export function pythonCmd(): string {
+  if (process.env.PY) return process.env.PY;
+  const local = path.resolve(process.cwd(), '.venv/Scripts/python.exe');
+  try {
+    if (existsSync(local)) return local;
+  } catch {
+    /* ignore */
+  }
+  return 'python';
+}
 
 /** Promisified execFile with a large buffer, shared by every external tool call. */
 export function runCmd(
