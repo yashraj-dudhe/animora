@@ -1,0 +1,11 @@
+node_modules/
+.next/
+dist/
+out/
+storage/
+.venv/
+*.log
+.env
+.DS_Store
+packages/renderer/public/fonts/
+*.tgz
