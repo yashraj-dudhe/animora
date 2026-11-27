@@ -24,6 +24,21 @@ export const MAX_LEN = (s: string, n: number) => {
   return `${head.slice(0, cut > 40 ? cut : n - 1).trimEnd()}…`;
 };
 
+/** Prose markers: an equation rarely contains whole English clauses. */
+const PROSE_WORD =
+  /\b(the|and|of|with|this|that|which|where|while|function|compute|computed|computes|model|models|paper|section|given|sequence|sequences|input|inputs|output|outputs|values|queries|keys)\b/i;
+
+/** Math-ish and not prose: the gate that keeps junk out of equation scenes. */
+export const isEquationCandidate = (t: string): boolean =>
+  t.length <= 240 && /[\\^_=<>]/.test(t) && !PROSE_WORD.test(t);
+
+/**
+ * Clean an equation candidate. Unlike `stripMarkdown` this keeps `_`, `^`,
+ * braces and backslashes intact — they are maths, not markdown emphasis.
+ */
+export const cleanEquation = (s: string): string =>
+  s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
 /** Remove markdown emphasis and stray HTML tags left behind by the PDF converter. */
 export function stripMarkdown(s: string): string {
   return s
@@ -58,21 +73,22 @@ export function extractEquations(markdown: string, max = 12): string[] {
 
   // LaTeX source survives in some converters.
   for (const m of markdown.matchAll(/\$\$([\s\S]+?)\$\$/g)) {
-    const t = stripMarkdown(m[1]!);
-    if (t) out.push(t);
+    const t = cleanEquation(m[1]!);
+    // Prose that leaked into a display block is not an equation; skip it.
+    if (isEquationCandidate(t)) out.push(t);
   }
   // Inline $...$: only accept short spans that are clearly mathematics, so a
   // stray dollar sign in prose can never swallow a whole paragraph.
   for (const m of markdown.matchAll(/(?<![\\$])\$([^$\n]{3,160})\$(?!\d)/g)) {
-    const t = stripMarkdown(m[1]!);
-    if (/[\\^_]/.test(t) && t.length <= 120) out.push(t);
+    const t = cleanEquation(m[1]!);
+    if (isEquationCandidate(t) && t.length <= 60) out.push(t);
   }
 
   // PDF converters often flatten displayed equations into an image plus an HTML
   // alt-text block; treat each block as one displayed equation.
   for (const block of markdown.matchAll(PICTURE_TEXT)) {
-    const t = stripMarkdown(block[1]!.replace(/<br\s*\/?>/gi, ' '));
-    if (t.length >= 3 && /[=^_{}\\]/.test(t)) out.push(t);
+    const t = cleanEquation(block[1]!.replace(/<br\s*\/?>/gi, ' '));
+    if (t.length >= 3 && isEquationCandidate(t)) out.push(t);
   }
 
   return [...new Set(out)].slice(0, max);

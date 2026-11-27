@@ -26,6 +26,9 @@ export function latexToMarkdown(tex: string): string {
     return `@@EQ${equations.length - 1}@@`;
   };
 
+  // Numbered and unnumbered math environments behave like \[ ... \].
+  const MATH_ENV = /\\(begin|end)\{(equation|align|gather|multline|displaymath|eqnarray|math)\*?\}/g;
+
   let s = tex
     // Everything before \begin{document} is preamble (package options, macro
     // definitions); keeping it leaks junk like "natbib % allow utf-8 input".
@@ -34,6 +37,7 @@ export function latexToMarkdown(tex: string): string {
     .replace(/(^|[^\\])%.*$/gm, '$1')
     .replace(/^\s*%.*$/gm, '')
     .replace(/\\end\{document\}[\s\S]*$/, '')
+    .replace(MATH_ENV, (_m, kind: string) => (kind === 'begin' ? '\\[' : '\\]'))
     .replace(/\\\[([\s\S]*?)\\\]/g, (_m, body: string) => `\n\n${stash(body)}\n\n`)
     .replace(/\\\(([\s\S]*?)\\\)/g, (_m, body: string) => stash(body));
 

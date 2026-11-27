@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { extractEquations, firstSentences, offlineScript, splitSections, MAX_LEN } from './offline';
+import {
+  extractEquations,
+  firstSentences,
+  isEquationCandidate,
+  offlineScript,
+  splitSections,
+  MAX_LEN,
+} from './offline';
 import { validateSpec } from './validate';
 import type { Asset } from './schema/video';
 
@@ -25,6 +32,20 @@ The best widget reached ninety one percent efficiency. This exceeds all previous
 const ASSETS: Asset[] = [
   { id: 'fig-01', path: 'fig-01.png', page: 2, width: 800, height: 600 },
 ];
+
+describe('isEquationCandidate', () => {
+  it('accepts real formulas', () => {
+    expect(isEquationCandidate('\\mathrm{Attention}(Q, K, V) = \\frac{QK^T}{\\sqrt{d_k}}')).toBe(true);
+    expect(isEquationCandidate('PE_{(pos,2i)} = sin(pos / 10000^{2i})')).toBe(true);
+    expect(isEquationCandidate('O(n^2 d)')).toBe(true);
+  });
+
+  it('rejects prose that merely contains maths characters', () => {
+    expect(isEquationCandidate(', the decoder then generates an output sequence $(y_1,...,y_m)$ of symbols one element at a time')).toBe(false);
+    expect(isEquationCandidate('Additive attention computes the compatibility function using a feed-forward network')).toBe(false);
+    expect(isEquationCandidate('While the linear transformations are the same across different positions, they use different parameters')).toBe(false);
+  });
+});
 
 describe('MAX_LEN', () => {
   it('leaves short strings alone', () => {

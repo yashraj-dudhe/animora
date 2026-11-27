@@ -54,6 +54,11 @@ and inline $x^2 + y^2 = z^2$ works too.
     expect(md).toContain('**suffer**');
   });
 
+  it('converts numbered math environments into display equations', () => {
+    const md = latexToMarkdown('\\begin{document}\n\\begin{equation}\nE = mc^2\n\\end{equation}\n\\end{document}');
+    expect(md).toContain('$$E = mc^2$$');
+  });
+
   it('drops the LaTeX preamble instead of leaking package options', () => {
     const md = latexToMarkdown(`\\documentclass{article}
 \\usepackage{natbib} % allow utf-8 input % use 8-bit T1 fonts

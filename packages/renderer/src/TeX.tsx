@@ -31,56 +31,59 @@ export function splitHighlights(tex: string, highlights: string[]): Part[] {
   return parts;
 }
 
-/** Render one equation, optionally highlighting substrings, via KaTeX. */
-export const TeX: React.FC<{ tex: string; highlight?: string[]; fontSize?: number }> = ({
-  tex,
-  highlight = [],
-  fontSize = 44,
-}) => {
-  const html = React.useMemo(() => {
-    try {
-      return katex.renderToString(tex, { throwOnError: false, output: 'html', displayMode: true });
-    } catch {
-      return null;
-    }
-  }, [tex]);
-
-  if (!html) {
-    return <div style={{ fontFamily: 'monospace', fontSize }}>{tex}</div>;
-  }
-
-  // Highlighting needs per-token control KaTeX HTML does not give us, so when
-  // highlights are requested we render segments ourselves instead.
-  if (highlight.length) {
-    return (
-      <div style={{ fontSize, fontFamily: 'Georgia, serif' }}>
-        {splitHighlights(tex, highlight).map((p, i) => (
-          <span
-            key={i}
-            style={
-              p.hi
-                ? { background: 'rgba(90,169,255,0.25)', borderRadius: 6, padding: '0 6px' }
-                : undefined
-            }
-          >
-            <span dangerouslySetInnerHTML={{ __html: renderPlain(p.text) }} />
-          </span>
-        ))}
-      </div>
-    );
-  }
-
-  return <div style={{ fontSize }} dangerouslySetInnerHTML={{ __html: html }} />;
-};
-
-function renderPlain(tex: string): string {
+/**
+ * Render TeX to HTML. Returns null when the snippet is not valid LaTeX —
+ * callers then show it as plain type instead of KaTeX's red error colour.
+ */
+export function renderTex(tex: string, displayMode: boolean): string | null {
   try {
-    return katex.renderToString(tex, { throwOnError: false, output: 'html' });
+    return katex.renderToString(tex, { throwOnError: true, output: 'html', displayMode });
   } catch {
-    return escapeHtml(tex);
+    return null;
   }
 }
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
+
+/** One equation, optionally highlighting substrings, via KaTeX. */
+export const TeX: React.FC<{ tex: string; highlight?: string[]; fontSize?: number }> = ({
+  tex,
+  highlight = [],
+  fontSize = 44,
+}) => {
+  const html = React.useMemo(() => renderTex(tex, true), [tex]);
+
+  if (html === null) {
+    // Not typesettable (paper text flattened by a converter) — show it plainly
+    // rather than flashing red at the viewer.
+    return (
+      <div style={{ fontFamily: 'ui-monospace, Consolas, monospace', fontSize: fontSize * 0.72, lineHeight: 1.5 }}>
+        {tex}
+      </div>
+    );
+  }
+
+  if (highlight.length) {
+    return (
+      <div style={{ fontSize, fontFamily: 'Georgia, serif' }}>
+        {splitHighlights(tex, highlight).map((p, i) => {
+          const seg = renderTex(p.text, false);
+          return (
+            <span
+              key={i}
+              style={
+                p.hi ? { background: 'rgba(90,169,255,0.25)', borderRadius: 6, padding: '0 6px' } : undefined
+              }
+            >
+              {seg === null ? <span dangerouslySetInnerHTML={{ __html: escapeHtml(p.text) }} /> : <span dangerouslySetInnerHTML={{ __html: seg }} />}
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return <div style={{ fontSize }} dangerouslySetInnerHTML={{ __html: html }} />;
+};

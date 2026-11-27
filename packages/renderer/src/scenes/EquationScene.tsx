@@ -32,7 +32,13 @@ export const EquationScene: React.FC<{
         </div>
       ) : null}
 
-      <div style={{ opacity, transform: `translateY(${interpolate(local, [0, 12], [12, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })}px)` }}>
+      <div
+        style={{
+          opacity,
+          color: palette.ink,
+          transform: `translateY(${interpolate(local, [0, 12], [12, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })}px)`,
+        }}
+      >
         <TeX tex={step.tex} highlight={step.highlight} />
       </div>
 

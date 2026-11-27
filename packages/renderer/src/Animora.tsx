@@ -1,7 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Sequence, staticFile } from 'remotion';
 import type { RenderProps } from './types';
-import { BG, SANS } from './theme';
+import { BG, PALETTES, SANS } from './theme';
 import { SceneSwitch, LowerThird, paletteFor } from './scenes/SceneSwitch';
 import { Subtitles } from './scenes/Subtitles';
 
@@ -13,7 +13,7 @@ export const Animora: React.FC<RenderProps> = ({ spec, timeline }) => {
   const palette = paletteFor(spec);
 
   return (
-    <AbsoluteFill style={{ background: BG, fontFamily: SANS }}>
+    <AbsoluteFill style={{ background: BG, fontFamily: SANS, color: PALETTES[spec.palette].ink }}>
       {timeline.scenes.map((s, i) => (
         <Sequence key={`s${i}`} from={s.startFrame} durationInFrames={s.durationFrames} layout="none">
           <SceneSwitch scene={s.scene} spec={spec} palette={palette} durationFrames={s.durationFrames} />
