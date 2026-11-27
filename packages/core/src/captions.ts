@@ -93,3 +93,25 @@ export function parseSrt(srt: string): Caption[] {
 export function captionsFromVtt(vtt: string): Caption[] {
   return parseSrt(vttToSrt(vtt));
 }
+
+/**
+ * Fallback for TTS engines without word timings (e.g. the Windows speech API):
+ * split the narration into sentences and allocate time proportionally to length.
+ */
+export function captionsFromText(text: string, totalMs: number): Caption[] {
+  const sentences = text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.!?])\s+/)
+    .filter((s) => s.trim().length > 0);
+  if (!sentences.length || totalMs <= 0) return [];
+  const weights = sentences.map((s) => s.length);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  let cursor = 0;
+  return sentences.map((s, i) => {
+    const span = Math.round((weights[i]! / sum) * totalMs);
+    const startMs = cursor;
+    cursor += span;
+    return { startMs, endMs: Math.min(totalMs, startMs + span), text: s.trim() };
+  });
+}
