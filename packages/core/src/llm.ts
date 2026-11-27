@@ -49,11 +49,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * `replay` mode never touches the network and throws if the fixture is missing,
  * which keeps CI deterministic and free.
  */
-export async function generateJson<T>(
+export async function generateJson<S extends z.ZodTypeAny>(
   prompt: string,
-  schema: z.ZodType<T>,
+  schema: S,
   model?: string,
-): Promise<T> {
+): Promise<z.infer<S>> {
   const c = llmConfig();
   const key = createHash('sha256').update(`${model ?? c.model}\n${prompt}`).digest('hex').slice(0, 24);
 

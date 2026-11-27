@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { extractEquations, firstSentences, offlineScript, splitSections } from './offline.js';
+import { validateSpec } from './validate.js';
+import type { Asset } from './schema/video.js';
+
+const MD = `# A Study of Widgets
+
+## Introduction
+
+Widgets are small machines that convert heat into motion. They have been studied for decades, mostly in closed laboratories.
+
+## Method
+
+We measure the efficiency of each widget at three temperatures. The key relation is $$E = \\eta \\, k T$$ where eta is the coupling constant.
+
+## Results
+
+The best widget reached ninety one percent efficiency. This exceeds all previous records by a wide margin, according to our measurements.
+
+# References
+
+[1] Someone, 2020.
+`;
+
+const ASSETS: Asset[] = [
+  { id: 'fig-01', path: 'fig-01.png', page: 2, width: 800, height: 600 },
+];
+
+describe('splitSections', () => {
+  it('labels each block with its heading', () => {
+    const out = splitSections(MD);
+    expect(out.map((s) => s.heading)).toContain('Introduction');
+    expect(out.find((s) => s.heading === 'Method')?.text).toContain('efficiency');
+  });
+
+  it('defaults the label when there is no heading', () => {
+    expect(splitSections('just text')[0]?.heading).toBe('Introduction');
+  });
+});
+
+describe('extractEquations', () => {
+  it('returns display equations verbatim', () => {
+    const eq = extractEquations(MD);
+    expect(eq).toContain('E = \\eta \\, k T');
+  });
+
+  it('picks up inline math that looks like math', () => {
+    const eq = extractEquations('We use $x^2 + y^2$ in the analysis.');
+    expect(eq).toEqual(['x^2 + y^2']);
+  });
+
+  it('ignores plain dollar amounts', () => {
+    expect(extractEquations('It cost $5 and $10.')).toEqual([]);
+  });
+});
+
+describe('firstSentences', () => {
+  it('skips very short fragments', () => {
+    expect(firstSentences('Hi. This one is long enough to count as a sentence.', 2)).toHaveLength(1);
+  });
+
+  it('strips inline math before splitting', () => {
+    const out = firstSentences('Using $x^2$ we find the result holds exactly as predicted by theory.', 1);
+    expect(out[0]).not.toContain('$');
+  });
+});
+
+describe('offlineScript', () => {
+  const spec = offlineScript({ markdown: MD, title: '', assets: ASSETS });
+
+  it('produces a schema-valid spec', () => {
+    expect(spec.scenes.length).toBeGreaterThanOrEqual(3);
+    expect(spec.scenes[0]?.kind).toBe('title');
+    expect(spec.scenes[spec.scenes.length - 1]?.kind).toBe('summary');
+  });
+
+  it('grounds every equation in the source text', () => {
+    const r = validateSpec(spec, { assets: ASSETS, sourceText: MD });
+    expect(r.ok).toBe(true);
+  });
+
+  it('references only figures that were actually extracted', () => {
+    const ids = new Set(ASSETS.map((a) => a.id));
+    for (const s of spec.scenes) {
+      if (s.kind === 'figure') expect(ids.has(s.assetId)).toBe(true);
+    }
+  });
+
+  it('keeps voiceovers inside the spoken-length bounds', () => {
+    for (const s of spec.scenes) {
+      expect(s.voiceover.length).toBeGreaterThanOrEqual(8);
+      expect(s.voiceover.length).toBeLessThanOrEqual(260);
+    }
+  });
+
+  it('names the paper when no title metadata exists', () => {
+    expect(spec.paperTitle).toBe('A Study of Widgets');
+  });
+
+  it('throws when the document has nothing usable', () => {
+    expect(() => offlineScript({ markdown: '# Empty', title: '', assets: [] })).toThrow();
+  });
+});
