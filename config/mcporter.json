@@ -1,7 +1,0 @@
-{
-  "mcpServers": {
-    "graphify": {
-      "baseUrl": "https://api.graphify.com/mcp"
-    }
-  }
-}

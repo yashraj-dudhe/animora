@@ -14,3 +14,6 @@ fixtures/
 
 # Remotion static assets copied for rendering
 packages/renderer/public/media/
+
+# mcporter ad-hoc server list (only used for one-off MCP calls)
+config/
