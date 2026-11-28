@@ -66,7 +66,12 @@ export function usableEquation(tex: string): boolean {
   const s = sanitizeTex(raw);
   if (s.length < 4) return false;
   if (/^[0-9\s.,^%()-]+$/.test(s)) return false; // bare numbers, e.g. `3.710^20`
-  if (!canRender(s)) return false;
-  // needs actual mathematics (a command or a super/subscript), not bare letters
-  return /\\/.test(s) || /[_^]\{?[A-Za-z0-9]/.test(s);
+  const renderable = canRender(s);
+  if (!renderable) {
+    // Flattened PDF maths often cannot be re-parsed; a statement with an equals
+    // sign is still an equation, and the renderer shows it as plain text.
+    return /=/.test(s);
+  }
+  // needs actual mathematics: a command, a super/subscript, or an equation
+  return /\\/.test(s) || /[_^]\{?[A-Za-z0-9]/.test(s) || /=/.test(s);
 }

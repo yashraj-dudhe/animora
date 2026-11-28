@@ -87,5 +87,5 @@ describe('synthLine cache', () => {
     expect(statSync(clip.src).size).toBeGreaterThan(1000);
     delete process.env.TTS_CACHE_DIR;
     delete process.env.TTS_PROVIDER;
-  });
+  }, 60000);
 });

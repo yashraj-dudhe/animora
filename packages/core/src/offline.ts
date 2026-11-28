@@ -1,5 +1,6 @@
 import type { Asset, Scene, VideoSpec } from './schema/video';
 import { VideoSpecSchema } from './schema/video';
+import { usableEquation } from './tex';
 
 /**
  * Offline script writer.
@@ -70,25 +71,27 @@ const PICTURE_TEXT = /<!-- Start of picture text -->([\s\S]*?)<!-- End of pictur
 /** Every equation found in the paper, verbatim, deduplicated. */
 export function extractEquations(markdown: string, max = 12): string[] {
   const out: string[] = [];
+  const keep = (t: string): void => {
+    // usableEquation drops table fragments (`** & >[..]**Avg.`), bare numbers
+    // and lone symbols that KaTeX either cannot draw or would draw meaninglessly.
+    if (usableEquation(t)) out.push(t);
+  };
 
   // LaTeX source survives in some converters.
   for (const m of markdown.matchAll(/\$\$([\s\S]+?)\$\$/g)) {
-    const t = cleanEquation(m[1]!);
-    // Prose that leaked into a display block is not an equation; skip it.
-    if (isEquationCandidate(t)) out.push(t);
+    keep(cleanEquation(m[1]!));
   }
   // Inline $...$: only accept short spans that are clearly mathematics, so a
   // stray dollar sign in prose can never swallow a whole paragraph.
   for (const m of markdown.matchAll(/(?<![\\$])\$([^$\n]{3,160})\$(?!\d)/g)) {
     const t = cleanEquation(m[1]!);
-    if (isEquationCandidate(t) && t.length <= 60) out.push(t);
+    if (t.length <= 60) keep(t);
   }
 
   // PDF converters often flatten displayed equations into an image plus an HTML
   // alt-text block; treat each block as one displayed equation.
   for (const block of markdown.matchAll(PICTURE_TEXT)) {
-    const t = cleanEquation(block[1]!.replace(/<br\s*\/?>/gi, ' '));
-    if (t.length >= 3 && isEquationCandidate(t)) out.push(t);
+    keep(cleanEquation(block[1]!.replace(/<br\s*\/?>/gi, ' ')));
   }
 
   return [...new Set(out)].slice(0, max);
