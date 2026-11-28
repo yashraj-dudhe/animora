@@ -31,13 +31,29 @@ export function splitHighlights(tex: string, highlights: string[]): Part[] {
   return parts;
 }
 
+/** Paper text carries LaTeX delimiters; KaTeX does not. */
+export function stripDelimiters(tex: string): string {
+  const t = tex.trim();
+  for (const [open, close] of [
+    ['$$', '$$'],
+    ['\\[', '\\]'],
+    ['\\(', '\\)'],
+    ['$', '$'],
+  ]) {
+    if (t.startsWith(open) && t.endsWith(close) && t.length > open.length + close.length - 1) {
+      return t.slice(open.length, t.length - close.length).trim();
+    }
+  }
+  return t;
+}
+
 /**
  * Render TeX to HTML. Returns null when the snippet is not valid LaTeX —
  * callers then show it as plain type instead of KaTeX's red error colour.
  */
 export function renderTex(tex: string, displayMode: boolean): string | null {
   try {
-    return katex.renderToString(tex, { throwOnError: true, output: 'html', displayMode });
+    return katex.renderToString(stripDelimiters(tex), { throwOnError: true, output: 'html', displayMode });
   } catch {
     return null;
   }
@@ -54,6 +70,7 @@ export const TeX: React.FC<{ tex: string; highlight?: string[]; fontSize?: numbe
   fontSize = 44,
 }) => {
   const html = React.useMemo(() => renderTex(tex, true), [tex]);
+  const body = stripDelimiters(tex);
 
   if (html === null) {
     // Not typesettable (paper text flattened by a converter) — show it plainly
@@ -68,7 +85,7 @@ export const TeX: React.FC<{ tex: string; highlight?: string[]; fontSize?: numbe
   if (highlight.length) {
     return (
       <div style={{ fontSize, fontFamily: 'Georgia, serif' }}>
-        {splitHighlights(tex, highlight).map((p, i) => {
+        {splitHighlights(body, highlight).map((p, i) => {
           const seg = renderTex(p.text, false);
           return (
             <span
