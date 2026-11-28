@@ -50,7 +50,7 @@ export async function mapLimit<T, R>(
 
 /** Grounded fallback for one section when the model call fails. */
 function fallbackSectionScenes(chunk: Chunk): SectionScenes {
-  const sentences = firstSentences(chunk.text, 3);
+  const sentences = firstSentences(chunk.text, 3, 90);
   const equations = extractEquations(chunk.text);
   const scenes: Scene[] = [];
   if (sentences.length) {

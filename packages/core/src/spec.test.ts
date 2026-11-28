@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { assembleSpec } from './spec';
+import { assembleSpec, normalizeSpec } from './spec';
 import type { Outline } from './prompts/outline';
 import type { SectionScenes } from './prompts/storyboard';
-import type { Asset, GlossaryTerm } from './schema/video';
+import type { Asset, GlossaryTerm, VideoSpec } from './schema/video';
+import { VideoSpecSchema } from './schema/video';
 
 const outline: Outline = {
   title: 'Why widgets matter',
@@ -40,6 +41,56 @@ const sectionScenes: SectionScenes[] = [
 ];
 
 const assets: Asset[] = [{ id: 'fig-01', path: 'f.png', page: 1, width: 100, height: 100 }];
+
+describe('normalizeSpec', () => {
+  const base: VideoSpec = {
+    title: 'T',
+    paperTitle: 'P',
+    field: 'AI-ML',
+    palette: 'blue',
+    sources: [],
+    glossary: [],
+    scenes: [
+      {
+        kind: 'title',
+        heading: 'H'.repeat(200),
+        sub: 'S'.repeat(300),
+        voiceover: 'x'.repeat(400),
+      },
+      {
+        kind: 'point',
+        heading: 'h',
+        bullets: ['b'.repeat(150), 'c'],
+        voiceover: 'short enough voiceover',
+      },
+      {
+        kind: 'summary',
+        heading: 's',
+        bullets: ['one takeaway', 'another takeaway'],
+        voiceover: 'a closing summary voiceover of the whole piece',
+      },
+    ],
+  };
+
+  it('clamps every length limit so the schema never rejects a model result', () => {
+    const out = normalizeSpec(base);
+    expect(VideoSpecSchema.safeParse(out).success).toBe(true);
+    expect(out.scenes[0]?.kind === 'title' && out.scenes[0].heading.length).toBeLessThanOrEqual(90);
+  });
+
+  it('drops scenes beyond the 40-scene ceiling', () => {
+    const many: VideoSpec = {
+      ...base,
+      scenes: Array.from({ length: 60 }, () => ({
+        kind: 'point' as const,
+        heading: 'h',
+        bullets: ['b'],
+        voiceover: 'a sufficiently long voiceover string',
+      })),
+    };
+    expect(normalizeSpec(many).scenes.length).toBe(40);
+  });
+});
 
 describe('assembleSpec', () => {
   it('prepends a title scene built from the outline', () => {
