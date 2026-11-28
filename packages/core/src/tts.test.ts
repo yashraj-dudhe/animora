@@ -6,12 +6,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { synthLine, ttsCacheKey, ttsConfig } from './tts';
 
 let dir: string;
+let savedEnv: Record<string, string | undefined>;
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'animora-tts-'));
+  savedEnv = Object.fromEntries(
+    ['TTS_CACHE_DIR', 'TTS_PROVIDER', 'TTS_VOICE', 'TTS_RATE'].map((k) => [k, process.env[k]]),
+  );
 });
 
 afterEach(() => {
+  for (const [k, v] of Object.entries(savedEnv)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
   rmSync(dir, { recursive: true, force: true });
 });
 

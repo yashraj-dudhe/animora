@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { runCmd, pythonCmd } from './proc';
-import { repoFile } from './paths';
+import { repoRoot } from './paths';
 import type { Asset } from './schema/video';
 
 export type ParsedFigure = { raw: string; caption: string; label: string; include: string };
@@ -19,16 +19,37 @@ function readGroup(s: string, start: number): string {
   return s.slice(start + 1);
 }
 
-/** Strip the LaTeX that survives into a caption so it reads cleanly on screen. */
+/** Greek and operator names that survive as plain text on screen. */
+const SYMBOLS: Record<string, string> = {
+  times: '×', cdot: '·', div: '÷', leq: '≤', le: '≤', geq: '≥', ge: '≥',
+  approx: '≈', sim: '~', pm: '±', ll: '≪', gg: '≫', to: '→', rightarrow: '→',
+  infty: '∞', alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε',
+  varepsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ', sigma: 'σ', phi: 'φ',
+  omega: 'ω', pi: 'π',
+};
+
+const COMMAND = /\\[A-Za-z]+[A-Za-z0-9]*/g;
+
+/**
+ * Turn a LaTeX caption into something readable on screen: prose keeps its words,
+ * inline maths keeps its symbols, and paper-specific macros (\panela,
+ * \boldcolortext...) disappear instead of being shown verbatim.
+ */
 export function cleanCaption(s: string): string {
-  return s
-    .replace(/\\(label|ref|eqref|cite)\{[^}]*\}/g, '')
-    .replace(/\\(?:textbf|textit|emph|texttt)\{([^{}]*)\}/g, '$1')
-    .replace(/\\([{}])/g, '$1')
-    .replace(/~/g, ' ')
-    .replace(/[{}]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const out = s
+    .split(/(\$[^$]*\$)/g)
+    .map((part) => {
+      if (part.length > 1 && part.startsWith('$') && part.endsWith('$')) {
+        const inner = part
+          .slice(1, -1)
+          .replace(COMMAND, (m) => SYMBOLS[m.slice(1)] ?? ' ')
+          .replace(/\\([%&#_])/g, '$1');
+        return ` ${inner} `;
+      }
+      return part.replace(COMMAND, ' ').replace(/[{}]/g, '').replace(/~/g, ' ');
+    })
+    .join(' ');
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -107,7 +128,10 @@ export async function saveFigures(
   figures: { file: string; caption: string }[],
   videoId: string,
 ): Promise<Asset[]> {
-  const dir = path.join(process.env.STORAGE_DIR ?? repoFile('storage'), 'videos', videoId, 'assets');
+  // STORAGE_DIR may be relative; the renderer and tests run from other cwds, so
+  // always store an absolute path.
+  const root = path.resolve(repoRoot(), process.env.STORAGE_DIR ?? 'storage');
+  const dir = path.join(root, 'videos', videoId, 'assets');
   mkdirSync(dir, { recursive: true });
   const assets: Asset[] = [];
 
@@ -115,20 +139,25 @@ export async function saveFigures(
     const fig = figures[i]!;
     if (!existsSync(fig.file)) continue;
     const ext = path.extname(fig.file).toLowerCase();
-    const dest = path.join(dir, `fig-${String(i + 1)}${ext === '.jpg' || ext === '.jpeg' ? '.jpg' : '.png'}`);
+    const isBitmap = ext === '.png' || ext === '.jpg' || ext === '.jpeg';
+    const dest = path.join(dir, `fig-${String(i + 1)}${isBitmap ? ext : '.png'}`);
 
-    let finalPath = fig.file;
-    if (ext === '.png' || ext === '.jpg' || ext === '.jpeg') {
+    if (isBitmap) {
       copyFileSync(fig.file, dest);
     } else {
-      const made = await rasteriseToPng(fig.file, dest);
-      if (!made) continue; // unsupported vector format; skip rather than ship nothing
-      finalPath = dest;
+      // Unsupported vector formats are skipped rather than shipping nothing.
+      if (!(await rasteriseToPng(fig.file, dest))) continue;
     }
 
-    const size = await probeImageSize(finalPath);
+    const size = await probeImageSize(dest);
     if (!size) continue;
-    assets.push({ id: `fig-${String(i + 1)}`, path: finalPath, page: 0, ...size, caption: fig.caption });
+    assets.push({
+      id: `fig-${String(i + 1)}`,
+      path: dest,
+      page: 0,
+      ...size,
+      caption: fig.caption.slice(0, 600),
+    });
   }
   return assets;
 }

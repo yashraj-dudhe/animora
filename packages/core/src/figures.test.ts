@@ -47,7 +47,7 @@ describe('parseFigureEnvironments', () => {
 
   it('handles captions containing nested braces', () => {
     const tricky = '\\begin{figure}\\includegraphics{x.png}\\caption{A set $\\{a,b\\}$ of values.}\\end{figure}';
-    expect(parseFigureEnvironments(tricky)[0]!.caption).toBe('A set $a,b$ of values.');
+    expect(parseFigureEnvironments(tricky)[0]!.caption).toBe('A set \\{a,b\\} of values.');
   });
 
   it('reads captions that precede the graphic', () => {
@@ -60,6 +60,19 @@ describe('cleanCaption', () => {
   it('strips formatting commands but keeps the words', () => {
     expect(cleanCaption('\\textbf{Parallel} encoders with \\emph{attention}'))
       .toBe('Parallel encoders with attention');
+  });
+
+  it('removes paper-specific macros instead of showing them verbatim', () => {
+    expect(cleanCaption('\\panela at 1.7B, \\selectedmark marks the favored recipe'))
+      .toBe('at 1.7B, marks the favored recipe');
+    expect(cleanCaption('\\boldcolortextPaperOrange700orange is a visual prior'))
+      .toBe('is a visual prior');
+  });
+
+  it('keeps inline maths readable by translating common symbols', () => {
+    expect(cleanCaption('budget $1.04 \\times 10^{22}$ FLOPs'))
+      .toBe('budget 1.04 × 10^{22} FLOPs');
+    expect(cleanCaption('score $\\leq 15\\%$ stays')).toBe('score ≤ 15% stays');
   });
 });
 

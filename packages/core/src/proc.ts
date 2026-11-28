@@ -33,9 +33,15 @@ export function runCmd(
       { maxBuffer: opts.maxBuffer ?? 1 << 26, cwd: opts.cwd },
       (err, stdout, stderr) => {
         if (!err) return resolve({ stdout: String(stdout), stderr: String(stderr) });
-        // execFile's default message omits the tool's own output; without this a
-        // failed render reports only the command line.
-        const detail = [String(stderr ?? '').trim(), String(stdout ?? '').trim()]
+        // execFile's default message omits the tool's own output. Progress spam
+        // (carriage-return "render 16.0%" updates) must not bury the cause.
+        const clean = (s: string) =>
+          s
+            .split(/\r?\n/)
+            .map((l) => l.replace(/\r/g, ' ').trim())
+            .filter((l) => l && !/^render [\d.]+%$/.test(l))
+            .join('\n');
+        const detail = [clean(String(stderr ?? '')), clean(String(stdout ?? ''))]
           .filter(Boolean)
           .join('\n')
           .slice(-1200);
