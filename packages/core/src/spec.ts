@@ -81,7 +81,7 @@ export function assembleSpec(input: {
 
   // Hard ceiling on total scenes (schema max is 60). Keep the title and as many
   // section scenes as fit; the closing summary is appended below regardless.
-  const capped = all.slice(0, 40);
+  const capped = all.slice(0, 60);
 
   const scenes = capped;
   if (scenes[scenes.length - 1]?.kind !== 'summary') {
