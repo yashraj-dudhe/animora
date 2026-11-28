@@ -68,6 +68,8 @@ Math-heavy papers should use the arXiv path whenever one exists.
 | `PY` | auto-detect `.venv` | Python used for extraction and TTS |
 | `TTS_PROVIDER` | auto | `sapi` forces the offline Windows voice (used automatically when edge-tts is blocked) |
 | `RENDER_*` | 1920×1080@30 | canvas size and frame rate |
+| `RENDER_CONCURRENCY` | `6` | parallel Chrome instances; raise on a bigger machine, lower if RAM-bound |
+| `RENDER_CRF` | `23` | x264 quality; lower is prettier but much slower to encode |
 
 ## Troubleshooting
 
@@ -85,8 +87,20 @@ Math-heavy papers should use the arXiv path whenever one exists.
 ## Tests
 
 ```bash
-pnpm -r test          # 84 unit tests across core, db, renderer, web
+pnpm -r test          # unit tests across core, db, renderer, web
 pnpm -r typecheck
 tsx scripts/demo-props.ts storage/test/att storage/test/props.json "Title"
-pnpm --filter @animora/renderer render "$(pwd)/storage/test/props.json" "$(pwd)/out.mp4" --still=60
+# still frames are cheap; absolute paths are required because pnpm sets the
+# script's cwd to the package directory
+pnpm --filter @animora/renderer render "$(pwd)/storage/test/props.json" "$(pwd)/out.png" --still=60
 ```
+
+## Known limits (v0.1)
+
+- A full 1080p30 render is CPU-bound: roughly 20 minutes for a 5–6 minute video
+  on a laptop-class CPU. Iterate with `RENDER_FPS`/`RENDER_WIDTH` lowered.
+- The model ignores scene-count guidance occasionally; the pipeline clamps to the
+  schema limits rather than failing.
+- Repair pass at the validation stage costs one extra model call per run (~2–4 min)
+  when grounding problems are found. Set `ANIMORA_LLM_CACHE=replay` to make runs
+  deterministic and free once a cache exists.
