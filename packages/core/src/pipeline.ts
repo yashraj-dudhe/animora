@@ -160,29 +160,31 @@ export async function runPipeline(ctx: PipelineCtx): Promise<void> {
     await ctx.report('validating', 58, 'checking every formula against the paper');
     const verdict = validateSpec(spec, { assets, sourceText });
     if (!verdict.ok) {
-      // Repair needs a model; without a key, drop the ungrounded scenes instead.
+      await ctx.report('validating', 59, `${verdict.errors.length} grounding problems found`);
+
+      // Try the model first; if it cannot repair, drop the ungrounded scenes
+      // rather than losing the whole video.
+      let repaired: VideoSpec | null = null;
       if (llmAvailable()) {
-        spec = await repairSpec(spec, verdict.errors, { assets, sourceText }, async (prompt) => {
-          const { generateJson, llmConfig } = await import('./llm');
-          const { z } = await import('zod');
-          const { SceneSchema } = await import('./schema/video');
-          return generateJson(prompt, z.object({ scenes: z.array(SceneSchema) }), llmConfig().model);
-        });
-        const second = validateSpec(spec, { assets, sourceText });
-        const base = second.ok ? second.spec : spec;
-        const kept = filterValidScenes(base, { assets, sourceText });
-        if (kept.scenes.length < 3) {
-          throw new Error(`validation failed: ${(second.ok ? [] : second.errors).join('; ').slice(0, 300)}`);
+        try {
+          repaired = await repairSpec(spec, verdict.errors, { assets, sourceText }, async (prompt) => {
+            const { generateJson, llmConfig } = await import('./llm');
+            const { z } = await import('zod');
+            const { SceneSchema } = await import('./schema/video');
+            return generateJson(prompt, z.object({ scenes: z.array(SceneSchema) }), llmConfig().model);
+          });
+        } catch (err) {
+          await ctx.report('validating', 59, `repair unavailable: ${err instanceof Error ? err.message.slice(0, 100) : 'error'}`);
         }
-        spec = kept;
-      } else {
-        const kept = filterValidScenes(spec, { assets, sourceText });
-        if (kept.scenes.length < 3) {
-          throw new Error(`validation failed: ${verdict.errors.join('; ').slice(0, 300)}`);
-        }
-        await ctx.report('validating', 59, `dropped ${spec.scenes.length - kept.scenes.length} ungrounded scenes`);
-        spec = kept;
       }
+
+      const base = repaired ?? spec;
+      const second = validateSpec(base, { assets, sourceText });
+      const candidate = second.ok ? second.spec : filterValidScenes(base, { assets, sourceText });
+      if (candidate.scenes.length < 3) {
+        throw new Error(`validation failed: ${(second.ok ? verdict.errors : second.errors).slice(0, 5).join('; ').slice(0, 300)}`);
+      }
+      spec = candidate;
     }
 
     const duration = checkDuration(spec);

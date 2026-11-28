@@ -104,7 +104,7 @@ export async function generateJson<S extends z.ZodTypeAny>(
           max_tokens: c.maxTokens,
         });
         const text = res.choices[0]?.message?.content;
-        if (!text) throw new Error('empty completion');
+        if (!text) throw new Error(`empty completion (finish_reason=${res.choices[0]?.finish_reason ?? 'unknown'})`);
         const parsed = post ? post(parseJsonLoose(text)) : parseJsonLoose(text);
         if (c.cacheMode === 'record') await cachePut(key, JSON.stringify(parsed));
         return schema.parse(parsed);
