@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { generateJson, llmConfig } from '../llm';
 import { SceneSchema } from '../schema/video';
+import { MAX_LEN } from '../offline';
 import type { Asset, GlossaryTerm } from '../schema/video';
 import type { Outline } from '../prompts/outline';
 
@@ -65,7 +66,8 @@ HARD RULES (validation will reject violations):
 3. A figure scene may only use an assetId from the list above.
 4. "voiceover" is what is SPOKEN: 8-260 chars, one to three sentences, no bullet syntax,
    no "as you can see". It must describe what the viewer sees while seeing it.
-5. Prefer 2 to 5 scenes for this section. One idea each. Order: setup, mechanism, implication.
+5. Prefer 3 to 5 scenes for this section and NEVER return more than 8 (the
+   schema hard-rejects anything larger). One idea each. Order: setup, mechanism, implication.
 6. Use a chart scene only if this section reports numeric results that are actually in the source.`;
 
 export async function storyboardSection(ctx: {
@@ -77,5 +79,67 @@ export async function storyboardSection(ctx: {
   sourceText: string;
   assets: Asset[];
 }): Promise<SectionScenes> {
-  return generateJson(STORYBOARD_PROMPT(ctx), SectionScenesSchema, llmConfig().model);
+  // The loose schema keeps grammar mode happy; clamping happens in `post`.
+  const LooseSchema = z.object({
+    scenes: z.array(z.record(z.string(), z.unknown())).max(60),
+    glossaryAdditions: z.array(GlossaryAdditionSchema).max(10),
+  });
+
+  const raw = await generateJson(
+    STORYBOARD_PROMPT(ctx),
+    LooseSchema,
+    llmConfig().model,
+    sanitizeSectionScenes,
+  );
+  return SectionScenesSchema.parse(raw);
+}
+
+const KINDS = new Set(['title', 'point', 'equation', 'figure', 'chart', 'summary']);
+
+/**
+ * Models routinely ignore "at most 8 scenes" and emit 20+. Rather than discard
+ * the whole section, clamp to the schema limits and keep the first scenes.
+ */
+function sanitizeSectionScenes(parsed: unknown): unknown {
+  const obj = (parsed ?? {}) as { scenes?: unknown[]; glossaryAdditions?: unknown };
+  const scenes = (Array.isArray(obj.scenes) ? obj.scenes : [])
+    .filter((s): s is Record<string, unknown> => typeof s === 'object' && s !== null)
+    .filter((s) => KINDS.has(String(s.kind)))
+    .slice(0, 8)
+    .map((s) => {
+      const kind = String(s.kind);
+      if (kind === 'title') {
+        return { ...s, heading: MAX_LEN(String(s.heading ?? 'Untitled'), 90), sub: s.sub ? MAX_LEN(String(s.sub), 140) : undefined, voiceover: voiceover(String(s.voiceover ?? '')) };
+      }
+      if (kind === 'point') {
+        const bullets = (Array.isArray(s.bullets) ? s.bullets : []).slice(0, 4).map((b) => MAX_LEN(String(b), 90));
+        return { ...s, heading: MAX_LEN(String(s.heading ?? ''), 80), bullets, voiceover: voiceover(String(s.voiceover ?? '')) };
+      }
+      if (kind === 'summary') {
+        const bullets = (Array.isArray(s.bullets) ? s.bullets : []).slice(0, 5).map((b) => MAX_LEN(String(b), 90));
+        return { ...s, heading: MAX_LEN(String(s.heading ?? ''), 80), bullets, voiceover: voiceover(String(s.voiceover ?? '')) };
+      }
+      if (kind === 'equation') {
+        const steps = (Array.isArray(s.steps) ? s.steps : []).slice(0, 10).map((st) => ({
+          tex: String(st?.tex ?? ''),
+          highlight: Array.isArray(st?.highlight) ? st.highlight.map((h: unknown) => String(h)).slice(0, 4) : [],
+          note: st?.note ? MAX_LEN(String(st.note), 90) : undefined,
+        }));
+        return { ...s, heading: s.heading ? MAX_LEN(String(s.heading), 80) : undefined, steps, voiceover: voiceover(String(s.voiceover ?? '')) };
+      }
+      if (kind === 'figure') {
+        return { ...s, caption: MAX_LEN(String(s.caption ?? ''), 140), voiceover: voiceover(String(s.voiceover ?? '')) };
+      }
+      return { ...s, caption: MAX_LEN(String(s.caption ?? ''), 140), voiceover: voiceover(String(s.voiceover ?? '')) };
+    })
+    .filter((s) => (s.voiceover?.length ?? 0) >= 8);
+
+  const additions = (Array.isArray(obj.glossaryAdditions) ? obj.glossaryAdditions : []).slice(0, 3);
+  return { scenes, glossaryAdditions: additions };
+}
+
+function voiceover(s: string): string {
+  const clean = s.replace(/\s+/g, ' ').trim();
+  if (!clean) return 'The paper states this directly, so we keep it exactly as written.';
+  return clean.length <= 260 ? clean : MAX_LEN(clean, 260);
 }

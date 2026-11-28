@@ -24,7 +24,7 @@ export function assembleSpec(input: {
   paperRef?: string;
   assets: Asset[];
 }): VideoSpec {
-  const scenes: Scene[] = [
+  const all: Scene[] = [
     {
       kind: 'title',
       heading: input.outline.title,
@@ -34,6 +34,11 @@ export function assembleSpec(input: {
     ...input.sections.flatMap((s) => s.scenes),
   ];
 
+  // Hard ceiling on total scenes (schema max is 40). Keep the title and as many
+  // section scenes as fit; the closing summary is appended below regardless.
+  const capped = all.slice(0, 40);
+
+  const scenes = capped;
   if (scenes[scenes.length - 1]?.kind !== 'summary') {
     scenes.push({
       kind: 'summary',

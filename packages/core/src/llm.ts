@@ -74,6 +74,7 @@ export async function generateJson<S extends z.ZodTypeAny>(
   prompt: string,
   schema: S,
   model?: string,
+  post?: (parsed: unknown) => unknown,
 ): Promise<z.infer<S>> {
   const c = llmConfig();
   const key = createHash('sha256').update(`${model ?? c.model}\n${prompt}`).digest('hex').slice(0, 24);
@@ -104,7 +105,7 @@ export async function generateJson<S extends z.ZodTypeAny>(
         });
         const text = res.choices[0]?.message?.content;
         if (!text) throw new Error('empty completion');
-        const parsed = parseJsonLoose(text);
+        const parsed = post ? post(parseJsonLoose(text)) : parseJsonLoose(text);
         if (c.cacheMode === 'record') await cachePut(key, JSON.stringify(parsed));
         return schema.parse(parsed);
       } catch (err) {

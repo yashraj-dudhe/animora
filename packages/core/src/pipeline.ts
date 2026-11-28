@@ -30,6 +30,24 @@ async function load(ctx: PipelineCtx): Promise<VideoRecord> {
   return row;
 }
 
+/** Run `limit` tasks at a time, preserving input order. */
+export async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const i = cursor++;
+      out[i] = await fn(items[i]!, i);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 /** Grounded fallback for one section when the model call fails. */
 function fallbackSectionScenes(chunk: Chunk): SectionScenes {
   const sentences = firstSentences(chunk.text, 3);
@@ -80,10 +98,10 @@ async function writeScript(row: VideoRecord, ctx: PipelineCtx, assets: ValidateC
   });
 
   await ctx.report('storyboarding', 30, 'storyboarding each section');
-  const sections = [];
+  // Reasoning models take minutes per call; three in flight keeps wall time sane.
+  let done = 0;
   const glossary = [...outline.glossary];
-  for (let i = 0; i < chunks.length; i++) {
-    const chunk = chunks[i]!;
+  const sections = await mapLimit(chunks, 3, async (chunk, i) => {
     let made: SectionScenes;
     try {
       made = await storyboardSection({
@@ -97,14 +115,14 @@ async function writeScript(row: VideoRecord, ctx: PipelineCtx, assets: ValidateC
       });
     } catch (err) {
       // One bad section must not lose the whole paper.
-      const pct = Math.min(55, 30 + Math.round((i / chunks.length) * 25));
-      await ctx.report('storyboarding', pct, `section "${chunk.heading}" fell back (${err instanceof Error ? err.message.slice(0, 80) : 'error'})`);
+      await ctx.report('storyboarding', Math.min(55, 30 + Math.round((done / chunks.length) * 25)), `section "${chunk.heading}" fell back (${err instanceof Error ? err.message.slice(0, 80) : 'error'})`);
       made = fallbackSectionScenes(chunk);
     }
-    sections.push(made);
     for (const g of made.glossaryAdditions) glossary.push(g);
-    await ctx.report('storyboarding', Math.min(55, 30 + Math.round((i / chunks.length) * 25)));
-  }
+    done += 1;
+    await ctx.report('storyboarding', Math.min(55, 30 + Math.round((done / chunks.length) * 25)));
+    return made;
+  });
 
   return assembleSpec({
     outline,

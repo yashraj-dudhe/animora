@@ -4,7 +4,7 @@ import { renderJob } from '@animora/core/render-job';
 import { startServer } from './http-api';
 
 const report = (videoId: string) => async (stage: string, pct: number) => {
-  await store.patch(videoId, { stage, pct });
+  await store.patch(videoId, { stage, pct, status: stage });
 };
 
 /**
