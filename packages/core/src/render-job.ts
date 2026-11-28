@@ -45,7 +45,7 @@ export async function renderJob(ctx: RenderCtx): Promise<string> {
     { cwd: repoRoot() },
   );
 
-  await ctx.store.patch(ctx.videoId, { status: 'done', stage: 'done', pct: 100, outPath });
+  await ctx.store.patch(ctx.videoId, { status: 'done', stage: 'done', pct: 100, outPath, error: null });
   await ctx.report('done', 100, `rendered ${path.basename(outPath)}`);
   return outPath;
 }
