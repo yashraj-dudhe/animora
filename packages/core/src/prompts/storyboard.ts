@@ -49,7 +49,7 @@ Source text for this section (the ONLY place you may copy maths and claims from)
 """${ctx.sourceText.slice(0, 9000)}"""
 
 Figures available (use ONLY these assetIds; if none fit, do not use a figure scene):
-${ctx.assets.map((a) => `- ${a.id} (page ${a.page}, ${a.width}x${a.height})`).join('\n') || '- none'}
+${ctx.assets.map((a) => `- ${a.id} (page ${a.page}, ${a.width}x${a.height}${a.caption ? `): ${a.caption}` : ')'}`).join('\n') || '- none'}
 
 Return {"scenes": [...], "glossaryAdditions": [...]} where each scene is one of:
 - {"kind":"title","heading":str,"sub":str?,"voiceover":str}

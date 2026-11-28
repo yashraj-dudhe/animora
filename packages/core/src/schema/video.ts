@@ -99,11 +99,13 @@ export type SceneKind = Scene['kind'];
 export type VideoSpec = z.infer<typeof VideoSpecSchema>;
 export type GlossaryTerm = z.infer<typeof GlossaryTermSchema>;
 
-/** A figure asset extracted from the paper by scripts/extract_pdf.py. */
+/** A figure asset extracted from the paper by scripts/extract_pdf.py or the arXiv source. */
 export type Asset = {
   id: string;
   path: string;
   page: number;
   width: number;
   height: number;
+  /** What the figure shows, from its LaTeX caption. Lets the model judge relevance. */
+  caption?: string;
 };

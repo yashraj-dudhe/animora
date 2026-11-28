@@ -8,6 +8,7 @@ import { createVideo, enqueueJob, finishJob, claimNextJob, store } from '@animor
 import { runPipeline } from '@animora/core/pipeline';
 import { renderJob } from '@animora/core/render-job';
 import { downloadArxivSource } from '@animora/core/arxiv';
+import { saveFigures } from '@animora/core/figures';
 import { normalizePaper } from '@animora/core/normalize';
 import { validateSpec } from '@animora/core/validate';
 import { VideoSpecSchema } from '@animora/core/schema/video';
@@ -99,11 +100,15 @@ export function startServer() {
           const id = crypto.randomUUID();
 
           if (body.arxiv) {
-            const { markdown, id: paperId } = await downloadArxivSource(body.arxiv);
+            const { markdown, id: paperId, figures } = await downloadArxivSource(body.arxiv);
             createVideo({ id, name: `${paperId}.tex`, sourcePath: null });
-            db.update(videos).set({ sourceText: normalizePaper(markdown), stage: 'extracting', pct: 10 }).where(eq(videos.id, id)).run();
+            const assets = await saveFigures(figures, id);
+            db.update(videos)
+              .set({ sourceText: normalizePaper(markdown), assets, stage: 'extracting', pct: 10 })
+              .where(eq(videos.id, id))
+              .run();
             enqueueJob(id, 'script');
-            return json(res, 201, { id, name: `${paperId} (arXiv source)` });
+            return json(res, 201, { id, name: `${paperId} (arXiv source)`, figures: assets.length });
           }
 
           if (!body.sourcePath) return json(res, 400, { error: 'sourcePath or arxiv is required' });

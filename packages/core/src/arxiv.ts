@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { parseFigureEnvironments, resolveGraphic } from './figures';
 import { runCmd, pythonCmd } from './proc';
 
 /** Accepts "1706.03762", "arxiv:1706.03762" and both arXiv URL forms. */
@@ -73,8 +74,12 @@ function resolveInputs(tex: string, dir: string, seen: Set<string>): string {
   });
 }
 
-/** Download an arXiv e-print and turn its LaTeX sources into markdown. */
-export async function downloadArxivSource(input: string): Promise<{ markdown: string; id: string }> {
+/** Download an arXiv e-print, convert its LaTeX to markdown, and locate figures. */
+export async function downloadArxivSource(input: string): Promise<{
+  markdown: string;
+  id: string;
+  figures: { file: string; caption: string }[];
+}> {
   const id = parseArxivId(input);
   if (!id) throw new Error(`not a recognised arXiv reference: ${input}`);
 
@@ -102,6 +107,12 @@ export async function downloadArxivSource(input: string): Promise<{ markdown: st
   const main =
     texFiles.find((f) => readFileSync(f, 'utf8').includes('\\begin{document}')) ?? texFiles[0]!;
   const seen = new Set([main]);
-  const markdown = latexToMarkdown(resolveInputs(readFileSync(main, 'utf8'), path.dirname(main), seen));
-  return { markdown, id };
+  const resolvedTex = resolveInputs(readFileSync(main, 'utf8'), path.dirname(main), seen);
+  const markdown = latexToMarkdown(resolvedTex);
+  const srcDir = path.dirname(main);
+  const figures = parseFigureEnvironments(resolvedTex)
+    .map((f) => ({ file: resolveGraphic(srcDir, f.include), caption: f.caption }))
+    .filter((f): f is { file: string; caption: string } => f.file !== null)
+    .map((f) => ({ file: f.file, caption: f.caption }));
+  return { markdown, id, figures };
 }
