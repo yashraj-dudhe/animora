@@ -48,7 +48,9 @@ function streamFile(res: ServerResponse, file: string, type: string): void {
 }
 
 const report = (videoId: string) => async (stage: string, pct: number) => {
-  await store.patch(videoId, { stage, pct });
+  // Keep status and stage in step so the UI never reads "queued" while the
+  // model is busy.
+  await store.patch(videoId, { stage, pct, status: stage });
 };
 
 async function handleJob(jobId: string, kind: string, videoId: string): Promise<void> {

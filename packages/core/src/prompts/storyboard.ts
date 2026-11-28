@@ -4,9 +4,20 @@ import { SceneSchema } from '../schema/video';
 import type { Asset, GlossaryTerm } from '../schema/video';
 import type { Outline } from '../prompts/outline';
 
+/** Accepts "{term: def}" objects OR "term: def" strings from looser models. */
+const GlossaryAdditionSchema = z
+  .union([z.object({ term: z.string().min(1).max(40), def: z.string().min(1).max(140) }), z.string().min(1).max(180)])
+  .transform((value): { term: string; def: string } => {
+    if (typeof value !== 'string') return value;
+    const parts = value.split(/:\s+|\s+[—–-]\s+/);
+    return parts.length >= 2
+      ? { term: parts[0]!.trim().slice(0, 40), def: parts.slice(1).join(': ').trim().slice(0, 140) }
+      : { term: value.trim().slice(0, 40), def: value.trim().slice(0, 140) };
+  });
+
 const SectionScenesSchema = z.object({
   scenes: z.array(SceneSchema).min(1).max(8),
-  glossaryAdditions: z.array(z.object({ term: z.string(), def: z.string() })).max(3),
+  glossaryAdditions: z.array(GlossaryAdditionSchema).max(3),
 });
 export type SectionScenes = z.infer<typeof SectionScenesSchema>;
 

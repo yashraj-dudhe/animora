@@ -3,16 +3,16 @@ import { join } from 'node:path';
 import { extractPdf, storagePath } from './extract';
 import { llmAvailable } from './llm';
 import { normalizePaper } from './normalize';
-import { offlineScript } from './offline';
+import { offlineScript, extractEquations, firstSentences } from './offline';
 import { outlinePaper } from './prompts/outline';
-import { storyboardSection } from './prompts/storyboard';
-import { chunkMarkdown, regroupChunks } from './chunk';
+import { storyboardSection, type SectionScenes } from './prompts/storyboard';
+import { chunkMarkdown, regroupChunks, type Chunk } from './chunk';
 import { repairSpec } from './repair';
 import { assembleSpec } from './spec';
 import { checkDuration, filterValidScenes, validateSpec, type ValidateCtx } from './validate';
 import { synthLine, type Synth } from './tts';
 import type { ProgressReporter, VideoRecord, VideoStore } from './store';
-import type { VideoSpec } from './schema/video';
+import type { VideoSpec, Scene } from './schema/video';
 
 export type PipelineCtx = {
   videoId: string;
@@ -28,6 +28,38 @@ async function load(ctx: PipelineCtx): Promise<VideoRecord> {
   const row = await ctx.store.get(ctx.videoId);
   if (!row) throw new Error(`video ${ctx.videoId} not found`);
   return row;
+}
+
+/** Grounded fallback for one section when the model call fails. */
+function fallbackSectionScenes(chunk: Chunk): SectionScenes {
+  const sentences = firstSentences(chunk.text, 3);
+  const equations = extractEquations(chunk.text);
+  const scenes: Scene[] = [];
+  if (sentences.length) {
+    scenes.push({
+      kind: 'point',
+      heading: chunk.heading,
+      bullets: sentences.slice(0, 4),
+      voiceover: sentences[0]!,
+    });
+  }
+  for (const tex of equations.slice(0, 2)) {
+    scenes.push({
+      kind: 'equation',
+      heading: chunk.heading,
+      steps: [{ tex, highlight: [] }],
+      voiceover: 'The paper states this expression directly, so we keep it exactly as written.',
+    });
+  }
+  if (!scenes.length) {
+    scenes.push({
+      kind: 'point',
+      heading: chunk.heading,
+      bullets: [chunk.heading],
+      voiceover: `In this section, the paper discusses ${chunk.heading.toLowerCase()}.`,
+    });
+  }
+  return { scenes: scenes.slice(0, 8), glossaryAdditions: [] };
 }
 
 /** Build the script: LLM path when a key exists, grounded offline path otherwise. */
@@ -52,15 +84,23 @@ async function writeScript(row: VideoRecord, ctx: PipelineCtx, assets: ValidateC
   const glossary = [...outline.glossary];
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i]!;
-    const made = await storyboardSection({
-      paperTitle: row.name ?? 'Untitled paper',
-      outline,
-      glossary,
-      sectionHeading: chunk.heading,
-      sectionClaim: outline.sections[i]?.claim ?? chunk.heading,
-      sourceText: chunk.text,
-      assets,
-    });
+    let made: SectionScenes;
+    try {
+      made = await storyboardSection({
+        paperTitle: row.name ?? 'Untitled paper',
+        outline,
+        glossary,
+        sectionHeading: chunk.heading,
+        sectionClaim: outline.sections[i]?.claim ?? chunk.heading,
+        sourceText: chunk.text,
+        assets,
+      });
+    } catch (err) {
+      // One bad section must not lose the whole paper.
+      const pct = Math.min(55, 30 + Math.round((i / chunks.length) * 25));
+      await ctx.report('storyboarding', pct, `section "${chunk.heading}" fell back (${err instanceof Error ? err.message.slice(0, 80) : 'error'})`);
+      made = fallbackSectionScenes(chunk);
+    }
     sections.push(made);
     for (const g of made.glossaryAdditions) glossary.push(g);
     await ctx.report('storyboarding', Math.min(55, 30 + Math.round((i / chunks.length) * 25)));

@@ -49,10 +49,26 @@ async function cachePut(key: string, value: string): Promise<void> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Parse JSON, tolerating code fences and surrounding prose. */
+function parseJsonLoose(text: string): unknown {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    /* fall through */
+  }
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start !== -1 && end > start) return JSON.parse(trimmed.slice(start, end + 1));
+  throw new Error(`completion was not JSON: ${trimmed.slice(0, 120)}`);
+}
+
 /**
  * One structured completion, validated against `schema`, with a record/replay cache.
- * `replay` mode never touches the network and throws if the fixture is missing,
- * which keeps CI deterministic and free.
+ *
+ * Some providers cannot compile complex grammars (a discriminated union, tuples),
+ * so the request falls back from strict `json_schema` to plain `json_object`
+ * while zod still validates whatever comes back.
  */
 export async function generateJson<S extends z.ZodTypeAny>(
   prompt: string,
@@ -72,31 +88,34 @@ export async function generateJson<S extends z.ZodTypeAny>(
 
   const jsonSchema = zodToJsonSchema(schema) as Record<string, unknown>;
   let lastError: unknown;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      const res = await client().chat.completions.create({
-        model: model ?? c.model,
-        messages: [{ role: 'user', content: prompt }],
-        response_format: {
-          type: 'json_schema',
-          json_schema: { name: 'result', strict: true, schema: jsonSchema },
-        },
-        temperature: 0.2,
-        max_tokens: c.maxTokens,
-      });
-      const text = res.choices[0]?.message?.content;
-      if (!text) throw new Error('empty completion');
-      const parsed = JSON.parse(text) as unknown;
-      if (c.cacheMode === 'record') await cachePut(key, JSON.stringify(parsed));
-      return schema.parse(parsed);
-    } catch (err) {
-      lastError = err;
-      if (attempt < 3) {
-        // Honour Retry-After on 429s; exponential backoff otherwise.
+
+  for (const mode of ['json_schema', 'json_object'] as const) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await client().chat.completions.create({
+          model: model ?? c.model,
+          messages: [{ role: 'user', content: prompt }],
+          response_format:
+            mode === 'json_schema'
+              ? { type: 'json_schema', json_schema: { name: 'result', strict: true, schema: jsonSchema } }
+              : { type: 'json_object' },
+          temperature: 0.2,
+          max_tokens: c.maxTokens,
+        });
+        const text = res.choices[0]?.message?.content;
+        if (!text) throw new Error('empty completion');
+        const parsed = parseJsonLoose(text);
+        if (c.cacheMode === 'record') await cachePut(key, JSON.stringify(parsed));
+        return schema.parse(parsed);
+      } catch (err) {
+        lastError = err;
+        // A grammar-compilation rejection will fail every attempt; skip to the
+        // next mode instead of burning retries on it.
         const status = (err as { status?: number }).status;
-        const retryAfter = Number((err as { headers?: Record<string, string> }).headers?.['retry-after'] ?? 0);
-        const wait = status === 429 ? Math.max(retryAfter * 1000, 5000) : 800 * 2 ** attempt;
-        await sleep(wait);
+        const message = String((err as Error).message ?? '');
+        if (status === 400 && /grammar|schema/i.test(message)) break;
+        if (status === 400 && mode === 'json_object') break;
+        if (status !== 429 && status !== 400 && attempt === 0) await sleep(800);
       }
     }
   }
