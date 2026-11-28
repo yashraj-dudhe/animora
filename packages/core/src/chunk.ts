@@ -54,3 +54,27 @@ export function chunkMarkdown(md: string, maxChars = 12000): Chunk[] {
   flush();
   return chunks;
 }
+
+/**
+ * Merge chunks so a long paper does not cost one LLM call per section.
+ * Greedy: keep adding sections while under `budget` characters.
+ */
+export function regroupChunks(chunks: Chunk[], maxGroups = 10, budget = 9000): Chunk[] {
+  if (chunks.length <= maxGroups) return chunks;
+  const groups: Chunk[] = [];
+  let heading = '';
+  let text = '';
+  for (const c of chunks) {
+    if (!heading) heading = c.heading;
+    if (text && text.length + c.text.length > budget) {
+      groups.push({ heading, text });
+      heading = c.heading;
+      text = c.text;
+    } else {
+      text = text ? `${text}\n\n${c.text}` : c.text;
+    }
+  }
+  if (text) groups.push({ heading, text });
+  // Still too many? Recurse with a larger budget.
+  return groups.length <= maxGroups ? groups : regroupChunks(groups, maxGroups, budget * 2);
+}

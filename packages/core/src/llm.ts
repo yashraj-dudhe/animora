@@ -1,3 +1,4 @@
+import './env';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -13,6 +14,10 @@ export function llmConfig() {
     mini: process.env.LLM_MINI_MODEL ?? 'gpt-4o-mini',
     cacheDir: process.env.ANIMORA_LLM_CACHE_DIR ?? path.resolve(process.cwd(), 'fixtures/llm'),
     cacheMode: (process.env.ANIMORA_LLM_CACHE ?? 'off') as 'record' | 'replay' | 'off',
+    // Reasoning models spend tokens on hidden thinking before the answer, so the
+    // output budget has to be generous or the JSON is truncated mid-object.
+    maxTokens: Number(process.env.LLM_MAX_TOKENS ?? 8192),
+    timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 600_000),
   };
 }
 
@@ -24,7 +29,7 @@ export function llmAvailable(): boolean {
 function client(): OpenAI {
   const c = llmConfig();
   if (!c.apiKey) throw new Error('LLM_API_KEY is not set — the offline script writer will be used');
-  return new OpenAI({ apiKey: c.apiKey, baseURL: c.baseUrl });
+  return new OpenAI({ apiKey: c.apiKey, baseURL: c.baseUrl, timeout: c.timeoutMs, maxRetries: 0 });
 }
 
 async function cacheGet(key: string): Promise<string | null> {
@@ -67,7 +72,7 @@ export async function generateJson<S extends z.ZodTypeAny>(
 
   const jsonSchema = zodToJsonSchema(schema) as Record<string, unknown>;
   let lastError: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const res = await client().chat.completions.create({
         model: model ?? c.model,
@@ -77,6 +82,7 @@ export async function generateJson<S extends z.ZodTypeAny>(
           json_schema: { name: 'result', strict: true, schema: jsonSchema },
         },
         temperature: 0.2,
+        max_tokens: c.maxTokens,
       });
       const text = res.choices[0]?.message?.content;
       if (!text) throw new Error('empty completion');
@@ -85,7 +91,13 @@ export async function generateJson<S extends z.ZodTypeAny>(
       return schema.parse(parsed);
     } catch (err) {
       lastError = err;
-      if (attempt < 2) await sleep(400 * 2 ** attempt);
+      if (attempt < 3) {
+        // Honour Retry-After on 429s; exponential backoff otherwise.
+        const status = (err as { status?: number }).status;
+        const retryAfter = Number((err as { headers?: Record<string, string> }).headers?.['retry-after'] ?? 0);
+        const wait = status === 429 ? Math.max(retryAfter * 1000, 5000) : 800 * 2 ** attempt;
+        await sleep(wait);
+      }
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));

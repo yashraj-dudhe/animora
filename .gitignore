@@ -10,3 +10,4 @@ storage/
 .DS_Store
 packages/renderer/public/fonts/
 *.tgz
+fixtures/

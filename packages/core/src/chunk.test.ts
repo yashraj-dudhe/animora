@@ -1,5 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { chunkMarkdown } from './chunk';
+import { chunkMarkdown, regroupChunks } from './chunk';
+
+describe('regroupChunks', () => {
+  const many = Array.from({ length: 24 }, (_, i) => ({
+    heading: `Section ${i}`,
+    text: 'x'.repeat(500),
+  }));
+
+  it('leaves a small set of chunks alone', () => {
+    const few = [{ heading: 'A', text: 'hello' }];
+    expect(regroupChunks(few, 10)).toEqual(few);
+  });
+
+  it('caps the number of groups and keeps every character', () => {
+    const grouped = regroupChunks(many, 8, 2000);
+    expect(grouped.length).toBeLessThanOrEqual(8);
+    const squashWs = (s: string) => s.replace(/\s+/g, '');
+    expect(squashWs(grouped.map((g) => g.text).join(''))).toBe(squashWs(many.map((m) => m.text).join('')));
+  });
+
+  it('preserves order and uses a real heading per group', () => {
+    const grouped = regroupChunks(many, 6, 1200);
+    expect(grouped[0]?.heading).toBe('Section 0');
+    expect(grouped[grouped.length - 1]?.heading).toMatch(/^Section \d+$/);
+  });
+});
 
 describe('chunkMarkdown', () => {
   it('labels chunks with their nearest heading', () => {

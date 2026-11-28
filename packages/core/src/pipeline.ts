@@ -6,7 +6,7 @@ import { normalizePaper } from './normalize';
 import { offlineScript } from './offline';
 import { outlinePaper } from './prompts/outline';
 import { storyboardSection } from './prompts/storyboard';
-import { chunkMarkdown } from './chunk';
+import { chunkMarkdown, regroupChunks } from './chunk';
 import { repairSpec } from './repair';
 import { assembleSpec } from './spec';
 import { checkDuration, filterValidScenes, validateSpec, type ValidateCtx } from './validate';
@@ -38,7 +38,7 @@ async function writeScript(row: VideoRecord, ctx: PipelineCtx, assets: ValidateC
   }
 
   await ctx.report('outlining', 15, 'outlining the paper');
-  const chunks = chunkMarkdown(sourceText, 10000);
+  const chunks = regroupChunks(chunkMarkdown(sourceText, 10000), 10);
   const headings = chunks.map((c) => c.heading);
   const outline = await outlinePaper({
     paperTitle: row.name ?? 'Untitled paper',
