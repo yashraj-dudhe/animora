@@ -11,3 +11,6 @@ storage/
 packages/renderer/public/fonts/
 *.tgz
 fixtures/
+
+# Remotion static assets copied for rendering
+packages/renderer/public/media/
