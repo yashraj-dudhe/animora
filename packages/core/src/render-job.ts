@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { buildTimeline } from './timeline';
+import { buildTimeline, renderFps } from './timeline';
 import { runCmd } from './proc';
 import type { ProgressReporter, VideoRecord, VideoStore } from './store';
 
@@ -23,7 +23,7 @@ export async function renderJob(ctx: RenderCtx): Promise<string> {
   mkdirSync(dir, { recursive: true });
   const outPath = path.join(dir, `${ctx.videoId}.mp4`);
 
-  const timeline = buildTimeline(spec, row.audio);
+  const timeline = buildTimeline(spec, row.audio, renderFps());
   await ctx.store.patch(ctx.videoId, {
     timeline,
     status: 'rendering',

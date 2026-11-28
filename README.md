@@ -67,7 +67,7 @@ Math-heavy papers should use the arXiv path whenever one exists.
 | `DB_FILE` / `STORAGE_DIR` | `./storage/...` | SQLite file and artifact root |
 | `PY` | auto-detect `.venv` | Python used for extraction and TTS |
 | `TTS_PROVIDER` | auto | `sapi` forces the offline Windows voice (used automatically when edge-tts is blocked) |
-| `RENDER_*` | 1920×1080@30 | canvas size and frame rate |
+| `RENDER_*` | 1920×1080@24 | canvas size and frame rate (24 fps is ~20% cheaper than 30) |
 | `RENDER_CONCURRENCY` | `6` | parallel Chrome instances; raise on a bigger machine, lower if RAM-bound |
 | `RENDER_CRF` | `23` | x264 quality; lower is prettier but much slower to encode |
 

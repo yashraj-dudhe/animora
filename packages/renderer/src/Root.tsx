@@ -3,7 +3,7 @@ import { Composition } from 'remotion';
 import { Animora } from './Animora';
 import type { RenderProps } from './types';
 
-const FPS = Number(process.env.RENDER_FPS ?? 30);
+const FPS = Number(process.env.RENDER_FPS ?? 24);
 const WIDTH = Number(process.env.RENDER_WIDTH ?? 1920);
 const HEIGHT = Number(process.env.RENDER_HEIGHT ?? 1080);
 

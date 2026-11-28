@@ -12,6 +12,12 @@ export type TimedScene = { scene: Scene; startFrame: number; durationFrames: num
 export type Timeline = { scenes: TimedScene[]; durationFrames: number; subtitles: Caption[] };
 
 export const FPS = 30;
+
+/** Frame rate the renderer will actually use; the timeline must be built with
+ * the same value or audio drifts. */
+export function renderFps(): number {
+  return Number(process.env.RENDER_FPS ?? 24);
+}
 export const GAP_FRAMES = Math.round(FPS * 0.25);
 export const WORDS_PER_SEC = 2.6;
 

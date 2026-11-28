@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, estimateSeconds, fallbackFrames, FPS } from './timeline';
+import { buildTimeline, estimateSeconds, fallbackFrames, FPS, renderFps } from './timeline';
 import type { VideoSpec } from './schema/video';
 
 const spec: VideoSpec = {
@@ -51,6 +51,18 @@ describe('buildTimeline', () => {
     const startSec = (tl.scenes[1]!.startFrame / FPS) * 1000;
     expect(tl.subtitles[0]?.startMs).toBe(startSec + 100);
     expect(tl.subtitles[0]?.endMs).toBe(startSec + 400);
+  });
+});
+
+describe('renderFps', () => {
+  it('matches the renderer default so audio cannot drift out of sync', () => {
+    delete process.env.RENDER_FPS;
+    expect(renderFps()).toBe(24);
+    const spec24 = buildTimeline(spec, { '1': { src: 'b.mp3', durationMs: 2000, captions: [] } }, renderFps());
+    const spec30 = buildTimeline(spec, { '1': { src: 'b.mp3', durationMs: 2000, captions: [] } }, 30);
+    expect(spec24.durationFrames).toBeLessThan(spec30.durationFrames);
+    // a 2 s clip at 24 fps plus one gap must be exactly 48 + GAP frames
+    expect(spec24.scenes[1]!.durationFrames).toBe(Math.round((2000 / 1000) * 24));
   });
 });
 
