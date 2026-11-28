@@ -31,8 +31,16 @@ export function runCmd(
       args,
       { maxBuffer: opts.maxBuffer ?? 1 << 26, cwd: opts.cwd },
       (err, stdout, stderr) => {
-        if (err) reject(err);
-        else resolve({ stdout: String(stdout), stderr: String(stderr) });
+        if (!err) return resolve({ stdout: String(stdout), stderr: String(stderr) });
+        // execFile's default message omits the tool's own output; without this a
+        // failed render reports only the command line.
+        const detail = [String(stderr ?? '').trim(), String(stdout ?? '').trim()]
+          .filter(Boolean)
+          .join('\n')
+          .slice(-1200);
+        const e = new Error(`Command failed: ${cmd} ${args.join(' ')}${detail ? `\n${detail}` : ''}`);
+        (e as Error & { stderr?: string }).stderr = String(stderr ?? '');
+        reject(e);
       },
     );
   });
