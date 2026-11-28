@@ -34,12 +34,13 @@ export function splitHighlights(tex: string, highlights: string[]): Part[] {
 /** Paper text carries LaTeX delimiters; KaTeX does not. */
 export function stripDelimiters(tex: string): string {
   const t = tex.trim();
-  for (const [open, close] of [
+  const pairs: [string, string][] = [
     ['$$', '$$'],
     ['\\[', '\\]'],
     ['\\(', '\\)'],
     ['$', '$'],
-  ]) {
+  ];
+  for (const [open, close] of pairs) {
     if (t.startsWith(open) && t.endsWith(close) && t.length > open.length + close.length - 1) {
       return t.slice(open.length, t.length - close.length).trim();
     }

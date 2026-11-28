@@ -1,4 +1,4 @@
-import { claimNextJob, finishJob, store } from '@animora/db/store';
+import { claimNextJob, finishJob, recoverInterrupted, store } from '@animora/db/store';
 import { runPipeline } from '@animora/core/pipeline';
 import { renderJob } from '@animora/core/render-job';
 import { startServer } from './http-api';
@@ -13,6 +13,11 @@ const report = (videoId: string) => async (stage: string, pct: number) => {
  */
 async function main() {
   startServer();
+
+  const recovered = recoverInterrupted();
+  if (recovered.videos || recovered.jobs) {
+    console.log(`recovered ${recovered.videos} interrupted video(s), requeued ${recovered.jobs} job(s)`);
+  }
 
   const once = process.argv.includes('--once');
   console.log('worker queue listening (poll every 1500ms)');

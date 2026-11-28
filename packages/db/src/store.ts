@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { VideoRecord, VideoStore } from '@animora/core/store';
 import { db } from './client';
@@ -62,6 +62,40 @@ export function claimNextJob(): JobRow | null {
     .where(and(eq(jobs.id, pending.id), eq(jobs.status, 'pending')))
     .run();
   return res.changes === 1 ? { ...pending, status: 'running' } : null;
+}
+
+/** Statuses that mean "a worker was mid-flight". Anything left in them after a
+ * restart is orphaned and must not sit in the UI as if it were progressing. */
+const LIVE_STATUSES = [
+  'queued',
+  'extracting',
+  'outlining',
+  'storyboarding',
+  'validating',
+  'voicing',
+  'rendering',
+] as const;
+
+/**
+ * Call once at worker start: fail videos whose run was cut short and requeue
+ * jobs that were claimed by the dead worker.
+ */
+export function recoverInterrupted(): { videos: number; jobs: number } {
+  const v = db
+    .update(videos)
+    .set({
+      status: 'failed',
+      error: 'interrupted: the worker restarted before this finished',
+      updatedAt: new Date(),
+    })
+    .where(inArray(videos.status, [...LIVE_STATUSES]))
+    .run();
+  const j = db
+    .update(jobs)
+    .set({ status: 'pending', updatedAt: new Date() })
+    .where(eq(jobs.status, 'running'))
+    .run();
+  return { videos: v.changes, jobs: j.changes };
 }
 
 export function finishJob(id: string, error?: string): void {
