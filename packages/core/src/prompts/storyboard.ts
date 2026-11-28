@@ -53,7 +53,7 @@ ${ctx.assets.map((a) => `- ${a.id} (page ${a.page}, ${a.width}x${a.height})`).jo
 
 Return {"scenes": [...], "glossaryAdditions": [...]} where each scene is one of:
 - {"kind":"title","heading":str,"sub":str?,"voiceover":str}
-- {"kind":"point","heading":str,"bullets":[str<=90, 1..4],"voiceover":str}
+- {"kind":"point","heading":str,"bullets":[str<=200, 1..4],"voiceover":str}
 - {"kind":"equation","heading":str?,"steps":[{"tex":str,"highlight":[str],"note":str?}] (1..10),"voiceover":str}
 - {"kind":"figure","assetId":str,"caption":str<=140,"zoomFrom":[x,y,w,h]?,"voiceover":str}
 - {"kind":"chart","chart":{...},"caption":str,"voiceover":str}
@@ -112,11 +112,11 @@ function sanitizeSectionScenes(parsed: unknown): unknown {
         return { ...s, heading: MAX_LEN(String(s.heading ?? 'Untitled'), 90), sub: s.sub ? MAX_LEN(String(s.sub), 140) : undefined, voiceover: voiceover(String(s.voiceover ?? '')) };
       }
       if (kind === 'point') {
-        const bullets = (Array.isArray(s.bullets) ? s.bullets : []).slice(0, 4).map((b) => MAX_LEN(String(b), 90));
+        const bullets = (Array.isArray(s.bullets) ? s.bullets : []).slice(0, 4).map((b) => MAX_LEN(String(b), 200));
         return { ...s, heading: MAX_LEN(String(s.heading ?? ''), 80), bullets, voiceover: voiceover(String(s.voiceover ?? '')) };
       }
       if (kind === 'summary') {
-        const bullets = (Array.isArray(s.bullets) ? s.bullets : []).slice(0, 5).map((b) => MAX_LEN(String(b), 90));
+        const bullets = (Array.isArray(s.bullets) ? s.bullets : []).slice(0, 5).map((b) => MAX_LEN(String(b), 200));
         return { ...s, heading: MAX_LEN(String(s.heading ?? ''), 80), bullets, voiceover: voiceover(String(s.voiceover ?? '')) };
       }
       if (kind === 'equation') {

@@ -78,6 +78,21 @@ describe('normalizeSpec', () => {
     expect(out.scenes[0]?.kind === 'title' && out.scenes[0].heading.length).toBeLessThanOrEqual(90);
   });
 
+  it('keeps long bullets whole instead of cutting them mid-sentence', () => {
+    const long = `${'word '.repeat(30).trim()}`;
+    const out = normalizeSpec({
+      ...base,
+      scenes: [
+        { kind: 'point', heading: 'h', bullets: [long], voiceover: 'a sufficiently long voiceover string' },
+        { kind: 'summary', heading: 's', bullets: ['one', 'two'], voiceover: 'a closing summary voiceover of the whole piece' },
+        { kind: 'title', heading: 't', voiceover: 'another long enough voiceover for the title scene' },
+      ],
+    });
+    const bullet = out.scenes[0]?.kind === 'point' ? out.scenes[0].bullets[0] : undefined;
+    expect(bullet).toBe(long);
+    expect(bullet?.endsWith('…')).toBe(false);
+  });
+
   it('drops scenes beyond the 40-scene ceiling', () => {
     const many: VideoSpec = {
       ...base,

@@ -41,7 +41,7 @@ export const SceneSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('point'),
     heading: z.string().min(1).max(80),
-    bullets: z.array(z.string().min(1).max(90)).min(1).max(4),
+    bullets: z.array(z.string().min(1).max(200)).min(1).max(4),
     voiceover: Voiceover,
   }),
   z.object({
@@ -69,7 +69,7 @@ export const SceneSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('summary'),
     heading: z.string().min(1).max(80),
-    bullets: z.array(z.string().min(1).max(90)).min(2).max(5),
+    bullets: z.array(z.string().min(1).max(200)).min(2).max(5),
     voiceover: Voiceover,
   }),
 ]);

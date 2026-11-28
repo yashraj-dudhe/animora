@@ -28,9 +28,9 @@ function normalizeScene(scene: Scene): Scene {
     case 'title':
       return { ...scene, heading: MAX_LEN(scene.heading, 90), sub: scene.sub ? MAX_LEN(scene.sub, 140) : undefined, voiceover: v(scene.voiceover) };
     case 'point':
-      return { ...scene, heading: MAX_LEN(scene.heading, 80), bullets: scene.bullets.slice(0, 4).map((b) => MAX_LEN(b, 90)), voiceover: v(scene.voiceover) };
+      return { ...scene, heading: MAX_LEN(scene.heading, 80), bullets: scene.bullets.slice(0, 4).map((b) => MAX_LEN(b, 200)), voiceover: v(scene.voiceover) };
     case 'summary':
-      return { ...scene, heading: MAX_LEN(scene.heading, 80), bullets: scene.bullets.slice(0, 5).map((b) => MAX_LEN(b, 90)), voiceover: v(scene.voiceover) };
+      return { ...scene, heading: MAX_LEN(scene.heading, 80), bullets: scene.bullets.slice(0, 5).map((b) => MAX_LEN(b, 200)), voiceover: v(scene.voiceover) };
     case 'equation':
       return {
         ...scene,
