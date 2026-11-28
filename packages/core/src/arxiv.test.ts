@@ -9,6 +9,12 @@ describe('parseArxivId', () => {
     expect(parseArxivId('https://arxiv.org/pdf/1706.03762v3')).toBe('1706.03762v3');
   });
 
+  it('accepts alphaXiv links, which people paste from the source they are reading', () => {
+    expect(parseArxivId('https://www.alphaxiv.org/abs/2611.17334')).toBe('2611.17334');
+    expect(parseArxivId('https://alphaxiv.org/pdf/2611.17334v2')).toBe('2611.17334v2');
+    expect(parseArxivId('https://www.alphaxiv.org/overview/1706.03762')).toBe('1706.03762');
+  });
+
   it('rejects anything else', () => {
     expect(parseArxivId('attention.pdf')).toBeNull();
     expect(parseArxivId('')).toBeNull();

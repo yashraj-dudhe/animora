@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { authFetch } from '@/lib/clientAuth';
 
 type Video = {
   id: string;
@@ -36,7 +37,7 @@ export function StatusPoller({ id }: { id: string }) {
   useEffect(() => {
     let stop = false;
     const tick = async () => {
-      const res = await fetch(`/api/v1/videos/${id}`, { cache: 'no-store' });
+      const res = await authFetch(`/api/v1/videos/${id}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = (await res.json()) as Video;
       if (!stop) setV(data);
@@ -54,7 +55,7 @@ export function StatusPoller({ id }: { id: string }) {
 
   const render = async () => {
     setBusy(true);
-    const res = await fetch(`/api/v1/videos/${id}/render`, {
+    const res = await authFetch(`/api/v1/videos/${id}/render`, {
       method: 'POST',
       headers: { 'x-auth-token': localStorage.getItem('animora_token') ?? '' },
     });
@@ -69,7 +70,7 @@ export function StatusPoller({ id }: { id: string }) {
   };
 
   const tickOnce = async () => {
-    const res = await fetch(`/api/v1/videos/${id}`, { cache: 'no-store' });
+    const res = await authFetch(`/api/v1/videos/${id}`, { cache: 'no-store' });
     if (res.ok) setV((await res.json()) as Video);
     setBusy(false);
   };

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { authFetch } from '@/lib/clientAuth';
 
 const MAX_MB = 60;
 
@@ -34,7 +35,7 @@ export default function NewVideo() {
     try {
       const form = new FormData();
       form.append('file', file);
-      const res = await fetch('/api/v1/videos', {
+      const res = await authFetch('/api/v1/videos', {
         method: 'POST',
         headers: { 'x-auth-token': localStorage.getItem('animora_token') ?? '' },
         body: form,
@@ -111,9 +112,8 @@ export default function NewVideo() {
             if (!value.trim() || busy) return;
             setBusy(true);
             setError(null);
-            fetch('/api/v1/videos', {
+            authFetch('/api/v1/videos', {
               method: 'POST',
-              headers: { 'x-auth-token': localStorage.getItem('animora_token') ?? '' },
               body: (() => {
                 const f = new FormData();
                 f.append('arxiv', value);

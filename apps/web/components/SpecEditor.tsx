@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { VideoSpec } from '@animora/core/schema/video';
+import { authFetch } from '@/lib/clientAuth';
 
 type Video = {
   id: string;
@@ -22,7 +23,7 @@ export function SpecEditor({ id }: { id: string }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/v1/videos/${id}`, { cache: 'no-store' })
+    authFetch(`/api/v1/videos/${id}`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((v: Video) => {
         setVideo(v);
@@ -47,11 +48,10 @@ export function SpecEditor({ id }: { id: string }) {
   const save = async () => {
     setSaving(true);
     setIssues([]);
-    const res = await fetch(`/api/v1/videos/${id}/spec`, {
+    const res = await authFetch(`/api/v1/videos/${id}/spec`, {
       method: 'PUT',
       headers: {
         'content-type': 'application/json',
-        'x-auth-token': localStorage.getItem('animora_token') ?? '',
       },
       body: JSON.stringify({ spec }),
     });

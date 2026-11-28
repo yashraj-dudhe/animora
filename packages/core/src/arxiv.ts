@@ -4,13 +4,14 @@ import path from 'node:path';
 import { parseFigureEnvironments, resolveGraphic } from './figures';
 import { runCmd, pythonCmd } from './proc';
 
-/** Accepts "1706.03762", "arxiv:1706.03762" and both arXiv URL forms. */
+/** Accepts "1706.03762", "arxiv:1706.03762", arxiv.org and alphaxiv.org links. */
 export function parseArxivId(input: string): string | null {
   const s = input.trim();
   const m =
     /^(\d{4}\.\d{4,5})(v\d+)?$/.exec(s) ??
     /^arxiv:(\d{4}\.\d{4,5})(v\d+)?$/i.exec(s) ??
-    /arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5})(v\d+)?/i.exec(s);
+    /arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5})(v\d+)?/i.exec(s) ??
+    /alphaxiv\.org\/(?:abs|pdf|overview)\/(\d{4}\.\d{4,5})(v\d+)?/i.exec(s);
   return m ? `${m[1]}${m[2] ?? ''}` : null;
 }
 
