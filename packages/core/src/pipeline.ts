@@ -11,6 +11,7 @@ import { repairSpec } from './repair';
 import { assembleSpec } from './spec';
 import { checkDuration, filterValidScenes, validateSpec, type ValidateCtx } from './validate';
 import { synthLine, type Synth } from './tts';
+import { mapLimit } from './concurrency';
 import type { ProgressReporter, VideoRecord, VideoStore } from './store';
 import type { VideoSpec, Scene } from './schema/video';
 
@@ -28,24 +29,6 @@ async function load(ctx: PipelineCtx): Promise<VideoRecord> {
   const row = await ctx.store.get(ctx.videoId);
   if (!row) throw new Error(`video ${ctx.videoId} not found`);
   return row;
-}
-
-/** Run `limit` tasks at a time, preserving input order. */
-export async function mapLimit<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const out: R[] = new Array(items.length);
-  let cursor = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (cursor < items.length) {
-      const i = cursor++;
-      out[i] = await fn(items[i]!, i);
-    }
-  });
-  await Promise.all(workers);
-  return out;
 }
 
 /** Grounded fallback for one section when the model call fails. */
@@ -98,10 +81,10 @@ async function writeScript(row: VideoRecord, ctx: PipelineCtx, assets: ValidateC
   });
 
   await ctx.report('storyboarding', 30, 'storyboarding each section');
-  // Reasoning models take minutes per call; three in flight keeps wall time sane.
+  // Reasoning models take minutes per call; several in flight keeps wall time sane.
   let done = 0;
   const glossary = [...outline.glossary];
-  const sections = await mapLimit(chunks, 3, async (chunk, i) => {
+  const sections = await mapLimit(chunks, Number(process.env.LLM_SECTION_CONCURRENCY ?? 4), async (chunk, i) => {
     let made: SectionScenes;
     try {
       made = await storyboardSection({
@@ -199,11 +182,19 @@ export async function runPipeline(ctx: PipelineCtx): Promise<void> {
   if (!row.audio || Object.keys(row.audio).length < spec.scenes.length) {
     await ctx.report('voicing', 62, 'synthesising narration');
     const outDir = join(videoDir(row.id), 'audio');
+    // Narration is independent per line; several in flight keeps edge-tts fed.
+    const lanes = Number(process.env.TTS_CONCURRENCY ?? 4);
+    let voiced = 0;
+    const clips = await mapLimit(spec.scenes, lanes, async (scene, i) => {
+      const clip = await synthLine(`scene-${String(i)}`, scene.voiceover, outDir);
+      voiced += 1;
+      await ctx.report('voicing', Math.min(80, 62 + Math.round((voiced / spec.scenes.length) * 18)));
+      return clip;
+    });
     const audio: Record<string, Synth> = {};
-    for (let i = 0; i < spec.scenes.length; i++) {
-      audio[String(i)] = await synthLine(`scene-${String(i)}`, spec.scenes[i]!.voiceover, outDir);
-      await ctx.report('voicing', Math.min(80, 62 + Math.round((i / spec.scenes.length) * 18)));
-    }
+    clips.forEach((clip, i) => {
+      audio[String(i)] = clip;
+    });
     row = { ...row, audio };
     await ctx.store.patch(row.id, { audio, status: 'ready', stage: 'voicing', pct: 82 });
   }

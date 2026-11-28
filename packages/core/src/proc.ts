@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { repoRoot } from './paths';
 
 export type CmdResult = { stdout: string; stderr: string };
 
@@ -10,7 +11,7 @@ export type CmdResult = { stdout: string; stderr: string };
  */
 export function pythonCmd(): string {
   if (process.env.PY) return process.env.PY;
-  const local = path.resolve(process.cwd(), '.venv/Scripts/python.exe');
+  const local = path.resolve(repoRoot(), '.venv/Scripts/python.exe');
   try {
     if (existsSync(local)) return local;
   } catch {

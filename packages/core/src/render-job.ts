@@ -2,11 +2,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildTimeline, renderFps } from './timeline';
 import { runCmd } from './proc';
+import { repoRoot } from './paths';
 import type { ProgressReporter, VideoRecord, VideoStore } from './store';
 
 export type RenderCtx = { videoId: string; store: VideoStore; report: ProgressReporter };
-
-const repoRoot = () => process.env.ANIMORA_ROOT ?? process.cwd();
 
 /**
  * Turn an approved script into an mp4: lay out the timeline from the narration,

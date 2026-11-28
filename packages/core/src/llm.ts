@@ -5,6 +5,7 @@ import path from 'node:path';
 import OpenAI from 'openai';
 import type { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
+import { repoFile } from './paths';
 
 export function llmConfig() {
   return {
@@ -12,7 +13,7 @@ export function llmConfig() {
     apiKey: process.env.LLM_API_KEY ?? '',
     model: process.env.LLM_MODEL ?? 'gpt-4o',
     mini: process.env.LLM_MINI_MODEL ?? 'gpt-4o-mini',
-    cacheDir: process.env.ANIMORA_LLM_CACHE_DIR ?? path.resolve(process.cwd(), 'fixtures/llm'),
+    cacheDir: process.env.ANIMORA_LLM_CACHE_DIR ?? repoFile('fixtures/llm'),
     cacheMode: (process.env.ANIMORA_LLM_CACHE ?? 'off') as 'record' | 'replay' | 'off',
     // Reasoning models spend tokens on hidden thinking before the answer, so the
     // output budget has to be generous or the JSON is truncated mid-object.
