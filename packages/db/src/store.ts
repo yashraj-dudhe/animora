@@ -52,16 +52,29 @@ export function enqueueJob(videoId: string, kind: string): void {
   db.insert(jobs).values({ id: randomUUID(), videoId, kind, createdAt: now, updatedAt: now }).run();
 }
 
-/** Atomically claim the oldest pending job. Returns null when the queue is empty. */
+/** Video statuses that mean "a job was requested". */
+const WAITING_STATUSES = ['queued', 'rendering', 'voicing'];
+
+/** Atomically claim the oldest pending job. Returns null when the queue is empty.
+ * Jobs whose video is no longer waiting (already failed, rendered, or
+ * superseded) are skipped, so a requeued zombie cannot starve real work. */
 export function claimNextJob(): JobRow | null {
-  const pending = db.select().from(jobs).where(eq(jobs.status, 'pending')).orderBy(asc(jobs.createdAt)).limit(1).get();
+  const pending = db
+    .select({ job: jobs })
+    .from(jobs)
+    .innerJoin(videos, eq(jobs.videoId, videos.id))
+    .where(and(eq(jobs.status, 'pending'), inArray(videos.status, [...WAITING_STATUSES])))
+    .orderBy(asc(jobs.createdAt))
+    .limit(1)
+    .get();
   if (!pending) return null;
+  const row = pending.job;
   const res = db
     .update(jobs)
-    .set({ status: 'running', attempts: pending.attempts + 1, updatedAt: new Date() })
-    .where(and(eq(jobs.id, pending.id), eq(jobs.status, 'pending')))
+    .set({ status: 'running', attempts: row.attempts + 1, updatedAt: new Date() })
+    .where(and(eq(jobs.id, row.id), eq(jobs.status, 'pending')))
     .run();
-  return res.changes === 1 ? { ...pending, status: 'running' } : null;
+  return res.changes === 1 ? { ...row, status: 'running' } : null;
 }
 
 /** Statuses that mean "a worker was mid-flight". Anything left in them after a
@@ -95,7 +108,21 @@ export function recoverInterrupted(): { videos: number; jobs: number } {
     .set({ status: 'pending', updatedAt: new Date() })
     .where(eq(jobs.status, 'running'))
     .run();
-  return { videos: v.changes, jobs: j.changes };
+  // Pending jobs belonging to a video we just failed have no future either.
+  const stale = db
+    .update(jobs)
+    .set({ status: 'failed', error: 'superseded by a worker restart', updatedAt: new Date() })
+    .where(
+      and(
+        eq(jobs.status, 'pending'),
+        inArray(
+          jobs.videoId,
+          db.select({ id: videos.id }).from(videos).where(inArray(videos.status, ['failed'])),
+        ),
+      ),
+    )
+    .run();
+  return { videos: v.changes, jobs: j.changes + stale.changes };
 }
 
 export function finishJob(id: string, error?: string): void {
