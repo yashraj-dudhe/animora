@@ -51,7 +51,7 @@ export function normalizeSpec(spec: VideoSpec): VideoSpec {
     title: MAX_LEN(spec.title, 90),
     paperTitle: MAX_LEN(spec.paperTitle, 200),
     field: MAX_LEN(spec.field, 40),
-    scenes: spec.scenes.slice(0, 40).map(normalizeScene),
+    scenes: spec.scenes.slice(0, 60).map(normalizeScene),
   };
 }
 
@@ -79,7 +79,7 @@ export function assembleSpec(input: {
     ...modelScenes,
   ];
 
-  // Hard ceiling on total scenes (schema max is 40). Keep the title and as many
+  // Hard ceiling on total scenes (schema max is 60). Keep the title and as many
   // section scenes as fit; the closing summary is appended below regardless.
   const capped = all.slice(0, 40);
 

@@ -93,17 +93,17 @@ describe('normalizeSpec', () => {
     expect(bullet?.endsWith('…')).toBe(false);
   });
 
-  it('drops scenes beyond the 40-scene ceiling', () => {
+  it('drops scenes beyond the 60-scene ceiling', () => {
     const many: VideoSpec = {
       ...base,
-      scenes: Array.from({ length: 60 }, () => ({
+      scenes: Array.from({ length: 70 }, () => ({
         kind: 'point' as const,
         heading: 'h',
         bullets: ['b'],
         voiceover: 'a sufficiently long voiceover string',
       })),
     };
-    expect(normalizeSpec(many).scenes.length).toBe(40);
+    expect(normalizeSpec(many).scenes.length).toBe(60);
   });
 });
 

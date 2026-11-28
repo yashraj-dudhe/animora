@@ -85,7 +85,7 @@ export const VideoSpecSchema = z.object({
   paperRef: z.string().max(200).optional(),
   field: z.string().min(1).max(40),
   palette: z.enum(['blue', 'green', 'amber', 'mono']).default('blue'),
-  scenes: z.array(SceneSchema).min(3).max(40),
+  scenes: z.array(SceneSchema).min(3).max(60),
   sources: z
     .array(z.object({ assetId: z.string().min(1), path: z.string().min(1) }))
     .default([]),
