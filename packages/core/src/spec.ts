@@ -63,6 +63,12 @@ export function assembleSpec(input: {
   paperRef?: string;
   assets: Asset[];
 }): VideoSpec {
+  const flat = input.sections.flatMap((s) => s.scenes);
+  let firstContent = 0;
+  while (firstContent < flat.length && flat[firstContent]!.kind === 'title') firstContent += 1;
+  // Our own title scene replaces any the model opened its sections with.
+  const modelScenes = flat.slice(firstContent);
+
   const all: Scene[] = [
     {
       kind: 'title',
@@ -70,7 +76,7 @@ export function assembleSpec(input: {
       sub: input.outline.tldr,
       voiceover: input.outline.tldr,
     },
-    ...input.sections.flatMap((s) => s.scenes),
+    ...modelScenes,
   ];
 
   // Hard ceiling on total scenes (schema max is 40). Keep the title and as many
