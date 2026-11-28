@@ -151,6 +151,9 @@ export async function saveFigures(
 
     const size = await probeImageSize(dest);
     if (!size) continue;
+    if (!existsSync(dest) || statSync(dest).size < 1000) {
+      throw new Error(`figure ${fig.file} copied to ${dest} but is missing or empty`);
+    }
     assets.push({
       id: `fig-${String(i + 1)}`,
       path: dest,
