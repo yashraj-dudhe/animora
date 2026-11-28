@@ -1,6 +1,9 @@
 import React from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { sanitizeTex, stripDelimiters } from '@animora/core/tex';
+
+export { stripDelimiters };
 
 type Part = { text: string; hi: boolean };
 
@@ -31,30 +34,13 @@ export function splitHighlights(tex: string, highlights: string[]): Part[] {
   return parts;
 }
 
-/** Paper text carries LaTeX delimiters; KaTeX does not. */
-export function stripDelimiters(tex: string): string {
-  const t = tex.trim();
-  const pairs: [string, string][] = [
-    ['$$', '$$'],
-    ['\\[', '\\]'],
-    ['\\(', '\\)'],
-    ['$', '$'],
-  ];
-  for (const [open, close] of pairs) {
-    if (t.startsWith(open) && t.endsWith(close) && t.length > open.length + close.length - 1) {
-      return t.slice(open.length, t.length - close.length).trim();
-    }
-  }
-  return t;
-}
-
 /**
  * Render TeX to HTML. Returns null when the snippet is not valid LaTeX —
  * callers then show it as plain type instead of KaTeX's red error colour.
  */
 export function renderTex(tex: string, displayMode: boolean): string | null {
   try {
-    return katex.renderToString(stripDelimiters(tex), { throwOnError: true, output: 'html', displayMode });
+    return katex.renderToString(sanitizeTex(tex), { throwOnError: true, output: 'html', displayMode });
   } catch {
     return null;
   }
@@ -71,7 +57,7 @@ export const TeX: React.FC<{ tex: string; highlight?: string[]; fontSize?: numbe
   fontSize = 44,
 }) => {
   const html = React.useMemo(() => renderTex(tex, true), [tex]);
-  const body = stripDelimiters(tex);
+  const body = sanitizeTex(tex);
 
   if (html === null) {
     // Not typesettable (paper text flattened by a converter) — show it plainly

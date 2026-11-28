@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { generateJson, llmConfig } from '../llm';
 import { SceneSchema } from '../schema/video';
 import { MAX_LEN } from '../offline';
+import { usableEquation } from '../tex';
 import type { Asset, GlossaryTerm } from '../schema/video';
 import type { Outline } from '../prompts/outline';
 
@@ -106,7 +107,7 @@ function sanitizeSectionScenes(parsed: unknown): unknown {
     .filter((s): s is Record<string, unknown> => typeof s === 'object' && s !== null)
     .filter((s) => KINDS.has(String(s.kind)))
     .slice(0, 8)
-    .map((s) => {
+    .map((s): Record<string, unknown> | null => {
       const kind = String(s.kind);
       if (kind === 'title') {
         return { ...s, heading: MAX_LEN(String(s.heading ?? 'Untitled'), 90), sub: s.sub ? MAX_LEN(String(s.sub), 140) : undefined, voiceover: voiceover(String(s.voiceover ?? '')) };
@@ -120,11 +121,20 @@ function sanitizeSectionScenes(parsed: unknown): unknown {
         return { ...s, heading: MAX_LEN(String(s.heading ?? ''), 80), bullets, voiceover: voiceover(String(s.voiceover ?? '')) };
       }
       if (kind === 'equation') {
-        const steps = (Array.isArray(s.steps) ? s.steps : []).slice(0, 10).map((st) => ({
-          tex: String(st?.tex ?? ''),
-          highlight: Array.isArray(st?.highlight) ? st.highlight.map((h: unknown) => String(h)).slice(0, 4) : [],
-          note: st?.note ? MAX_LEN(String(st.note), 90) : undefined,
-        }));
+        const steps: { tex: string; highlight: string[]; note?: string }[] = [];
+        for (const st of (Array.isArray(s.steps) ? s.steps : []).slice(0, 10)) {
+          const tex = String(st?.tex ?? '');
+          // Table fragments and bare numbers survive extraction; drawing them
+          // teaches nothing and KaTeX often cannot parse them anyway.
+          if (!usableEquation(tex)) continue;
+          if (steps[steps.length - 1]?.tex === tex) continue;
+          steps.push({
+            tex,
+            highlight: Array.isArray(st?.highlight) ? st.highlight.map((h: unknown) => String(h)).slice(0, 4) : [],
+            note: st?.note ? MAX_LEN(String(st.note), 90) : undefined,
+          });
+        }
+        if (!steps.length) return null;
         return { ...s, heading: s.heading ? MAX_LEN(String(s.heading), 80) : undefined, steps, voiceover: voiceover(String(s.voiceover ?? '')) };
       }
       if (kind === 'figure') {
@@ -132,7 +142,7 @@ function sanitizeSectionScenes(parsed: unknown): unknown {
       }
       return { ...s, caption: MAX_LEN(String(s.caption ?? ''), 140), voiceover: voiceover(String(s.voiceover ?? '')) };
     })
-    .filter((s) => (s.voiceover?.length ?? 0) >= 8);
+    .filter((s): s is Record<string, unknown> => s !== null && String(s.voiceover ?? '').length >= 8);
 
   const additions = (Array.isArray(obj.glossaryAdditions) ? obj.glossaryAdditions : []).slice(0, 3);
   return { scenes, glossaryAdditions: additions };
