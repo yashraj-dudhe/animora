@@ -49,7 +49,8 @@ async function main() {
     imageFormat: 'jpeg',
     jpegQuality: 92,
     inputProps: props,
-    concurrency: Number(process.env.RENDER_CONCURRENCY ?? 2),
+    concurrency: Number(process.env.RENDER_CONCURRENCY ?? 6),
+    crf: Number(process.env.RENDER_CRF ?? 23),
     timeoutInMilliseconds: 1_800_000,
     onProgress: ({ progress }: { progress: number }) =>
       process.stdout.write(`\rrender ${(progress * 100).toFixed(1)}%\u001b[K`),
